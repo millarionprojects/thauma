@@ -183,6 +183,7 @@ function patchScrollRig(rig){
       sheet.geometry.computeVertexNormals?.();
       for(const group of rollGroups){
         const sign=Math.sign(group.position.y)||1;
+        group.position.y=sign*half;
         group.position.z=.075;
         group.rotation.x=-sign*(unroll*1.52/radius);
       }

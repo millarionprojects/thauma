@@ -17,20 +17,22 @@ window.addEventListener('resize',()=>{update();keepFocusedLabelVisible();});
 window.visualViewport?.addEventListener('resize',keepFocusedLabelVisible);
 document.addEventListener('focusin',()=>setTimeout(keepFocusedLabelVisible,320));
 
-// Preview-only UX: when creation succeeds, keep the generated link visible.
-// Do not auto-open it: the user must be able to copy/share the result first.
-const resultPanel=document.getElementById('resultPanel');
-if(resultPanel){
-  let handledHref='';
-  const observer=new MutationObserver(()=>{
-    const link=resultPanel.querySelector('.result-ready a.button.primary[href*="open.html?id="]');
-    if(!link||link.href===handledHref)return;
-    handledHref=link.href;
-    requestAnimationFrame(()=>{
-      resultPanel.scrollIntoView({behavior:'smooth',block:'center'});
-      const copy=resultPanel.querySelector('#copyLink');
-      setTimeout(()=>copy?.focus?.({preventScroll:true}),420);
+const resultPanel = document.getElementById('resultPanel');
+if (resultPanel) {
+  let handledHref = '';
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  const observer = new MutationObserver(() => {
+    const link = resultPanel.querySelector('.result-ready a.button.primary[href*="open.html?id="]');
+    if (!link || link.href === handledHref) return;
+    handledHref = link.href;
+    requestAnimationFrame(() => {
+      const copy = resultPanel.querySelector('#copyLink');
+      copy?.focus({ preventScroll: true });
+      (copy || resultPanel).scrollIntoView({
+        block: 'center',
+        behavior: reducedMotion.matches ? 'instant' : 'smooth',
+      });
     });
   });
-  observer.observe(resultPanel,{childList:true,subtree:true});
+  observer.observe(resultPanel, { childList: true, subtree: true });
 }

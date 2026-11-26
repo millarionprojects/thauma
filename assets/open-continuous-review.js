@@ -5,7 +5,7 @@ import { createGiftScene } from "./envelope-scenes-continuous.js";
 import { mountAudioExport, prepareSoundtrack, recordingLength } from "./export-audio.js";
 import { _ as z, t as o, s as G, b as W, l as q, r as ie, g as oe } from "./copy-review.js?v=20261002-loading1";
 import { G as ee, D as Y, d as re, a as $ } from "./scene-engine-DthTCrw0.js";
-import { beginCertificateTransition, drawExportPresentation, PRESENTATION_SECONDS } from './certificate-presentation.js';
+import { beginCertificateTransition, drawExportPresentation, PRESENTATION_SECONDS } from './certificate-presentation.js?v=opening-motion1';
 import { verifyVideo, waitForMedia } from './export-integrity.js?v=20261003-save1';
 import { normalizeMp4Timeline } from './mp4-integrity.js?v=20261003-save1';
 import { createExportPainter } from './export-render.js?v=20260921-video2';
@@ -114,9 +114,13 @@ async function ue() {
       s = await withDeadline(createGiftScene(le, { design: a.design, theme: a.theme, gift: a }, ee), 10000, {onLate:scene => scene?.dispose()}), s.onError = X;
       const t = () => {
         const i = e("giftButton").getBoundingClientRect();
-        s.resize(Math.max(240, i.width), Math.max(180, i.height)), s.render();
+        if (!i.width || !i.height) return;
+        const width = Math.max(240, i.width), height = Math.max(180, i.height);
+        if (s.width === width && s.height === height) return;
+        s.resize(width, height);
+        s.render();
       };
-      t(), K = new ResizeObserver(t), K.observe(e("giftButton")), s.render(0), s.reducedMotion = F.matches, s.start(), e("sceneLoading").hidden = true, v("idle"), e("openButton").disabled = false, e("giftButton").disabled = false;
+      t(), K = new ResizeObserver(t), K.observe(e("giftButton")), s.render(0), e("sceneLoading").hidden = true, v("idle"), syncMotionPreference(), e("openButton").disabled = false, e("giftButton").disabled = false;
     } catch {
       X();
     }
@@ -183,7 +187,22 @@ function pe() {
   mountAudioExport(a, O);
 }
 function me() {
-  a.design === "scroll" ? (s.stop(), v("reading"), h.classList.remove("opening"), h.classList.add("reading"), e("scrollText").textContent = a.message || o("defaultMessage"), e("scrollText").hidden = false, e("openButton").textContent = o("showCertificate"), e("openButton").disabled = false, e("giftButton").disabled = false, e("sceneStatus").textContent = o("scrollGreeting"), e("openButton").focus({ preventScroll: true })) : P();
+  if (a.design !== "scroll") {
+    P();
+    return;
+  }
+  s.stop();
+  h.style.setProperty('--scroll-canvas-height', `${e("giftButton").getBoundingClientRect().height}px`);
+  v("reading");
+  h.classList.remove("opening");
+  h.classList.add("reading");
+  e("scrollText").textContent = a.message || o("defaultMessage");
+  e("scrollText").hidden = false;
+  e("openButton").textContent = o("showCertificate");
+  e("openButton").disabled = false;
+  e("giftButton").disabled = false;
+  e("sceneStatus").textContent = o("scrollGreeting");
+  e("openButton").focus({ preventScroll: true });
 }
 function P() {
   s?.stop();
@@ -201,25 +220,59 @@ function P() {
     certificateTransition = null;
   });
 }
-function te() {
-  if (!T) {
-    if (k === "reading") {
-      P();
-      return;
-    }
-    if (k === "idle") {
-      if (g.dataset.renderError) {
-        P();
-        return;
-      }
-      v("opening"), h.classList.add("opening"), e("openButton").disabled = true, e("giftButton").disabled = true, e("sceneStatus").textContent = o("opening"), s.play({ onComplete: me, reducedMotion: F.matches });
-    }
+function syncMotionPreference() {
+  if (!s || g.dataset.renderError) return;
+  s.reducedMotion = F.matches;
+  if (k === "idle") {
+    if (F.matches) s.stop();
+    else s.start();
   }
+  if (!F.matches) return;
+  if (k === "opening") {
+    s.stop();
+    if (a.design === "scroll") s.render(1, Y[a.design]);
+    me();
+  } else if (k === "transition") {
+    certificateTransition?.finish();
+  }
+}
+function te() {
+  if (T) return;
+  if (k === "reading" || (k === "idle" && g.dataset.renderError)) {
+    P();
+    return;
+  }
+  if (k !== "idle") return;
+  v("opening");
+  h.classList.add("opening");
+  e("openButton").disabled = true;
+  e("giftButton").disabled = true;
+  e("sceneStatus").textContent = o("opening");
+  if (F.matches) syncMotionPreference();
+  else s.play({ onComplete: me });
 }
 function ge() {
   if (T) return;
   certificateTransition?.cancel(); certificateTransition = null;
-  T || (clearTimeout(_), e("giftAudio").pause(), C.inert = true, C.classList.remove("visible"), C.setAttribute("aria-hidden", "true"), h.hidden = false, h.inert = false, h.classList.remove("opening", "exit", "reading"), e("scrollText").hidden = true, e("sceneStatus").textContent = "", e("openButton").textContent = o(g.dataset.renderError ? "viewGift" : "open"), e("openButton").disabled = false, e("giftButton").disabled = false, v("idle"), s == null || s.reset(), e("openButton").focus({ preventScroll: true }));
+  clearTimeout(_);
+  e("giftAudio").pause();
+  C.inert = true;
+  C.classList.remove("visible");
+  C.setAttribute("aria-hidden", "true");
+  h.hidden = false;
+  h.inert = false;
+  h.classList.remove("opening", "exit", "reading");
+  h.style.removeProperty('--scroll-canvas-height');
+  e("scrollText").hidden = true;
+  e("sceneStatus").textContent = "";
+  e("openButton").textContent = o(g.dataset.renderError ? "viewGift" : "open");
+  e("openButton").disabled = false;
+  e("giftButton").disabled = false;
+  v("idle");
+  if (!g.dataset.renderError) s?.reset();
+  syncMotionPreference();
+  e("openButton").focus({ preventScroll: true });
+  window.scrollTo({top: 0, behavior: 'instant'});
 }
 function O() {
   delete e('revealStatus').dataset.exportError;
@@ -408,7 +461,7 @@ async function he() {
       ?(q==='en'?`Video ready: ${seconds} s. Choose how to save it.`:`Видео готово: ${seconds} с. Выберите способ сохранения.`)
       :(q==='en'?'Video ready. Choose how to save it.':'Видео готово. Выберите способ сохранения.');
     m(ready+(R.includes('mp4')?'':' '+o('videoNoMp4')));
-    e('saveVideo').scrollIntoView({block:'center',behavior:'smooth'});
+    e('saveVideo').scrollIntoView({block:'center',behavior:F.matches?'instant':'smooth'});
   } catch (error) {
     console.warn('Video export failed', error.name, error.code || error.message);
     O();
@@ -452,6 +505,8 @@ window.addEventListener("pagehide", () => {
   clearTimeout(_), s == null || s.stop(), (t = e("giftAudio")) == null || t.pause(), x == null || x.abort();
 });
 window.addEventListener("pageshow", () => {
-  s && (k === "idle" || k === "opening") && s.start();
+  if (k === "opening" && !F.matches) s?.start();
+  else syncMotionPreference();
 });
+F.addEventListener('change', syncMotionPreference);
 ue();

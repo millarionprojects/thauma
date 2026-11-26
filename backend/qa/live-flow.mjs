@@ -8,21 +8,24 @@ if (!match?.[1]) {
   console.log('SKIP: live sharing is not configured');
   process.exit(0);
 }
-const root = match[1];
 const site = 'https://millarionprojects.github.io/thauma/';
 const revision = process.env.GITHUB_SHA || Date.now().toString();
+const entryFiles = await Promise.all([
+  'index.html', 'open.html', 'assets/open-bootstrap.js', 'assets/sharing-config.js'
+].map(async path => {
+  const source = await readFile(new URL('../../' + path, import.meta.url), 'utf8');
+  return [path, source.replaceAll('\r\n', '\n')];
+}));
 let ready = false;
 for (let attempt = 0; attempt < 24; attempt++) {
   try {
-    const response = await fetch(site + 'assets/sharing-config.js?revision=' + revision, { cache: 'no-store', signal: AbortSignal.timeout(10000) });
-    const html = await fetch(site + '?revision=' + revision, { cache: 'no-store', signal: AbortSignal.timeout(10000) });
-    const [opener,bootstrap]=await Promise.all([
-      fetch(site+'open.html?revision='+revision,{cache:'no-store',signal:AbortSignal.timeout(10000)}),
-      fetch(site+'assets/open-bootstrap.js?v=20261003-save1&revision='+revision,{cache:'no-store',signal:AbortSignal.timeout(10000)})
-    ]);
-    if (response.ok && (await response.text()).includes(root) && html.ok && (await html.text()).includes('20261002-loading1')
-      && opener.ok && (await opener.text()).includes('open-bootstrap.js?v=20261003-save1')
-      && bootstrap.ok && (await bootstrap.text()).includes('open-continuous-review.js?v=20261003-save1')) { ready = true; break; }
+    const matches = await Promise.all(entryFiles.map(async ([path, expected]) => {
+      const url = new URL(path, site);
+      url.searchParams.set('revision', revision);
+      const response = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(10000) });
+      return response.ok && await response.text() === expected;
+    }));
+    if (matches.every(Boolean)) { ready = true; break; }
   } catch {}
   await new Promise(resolve => setTimeout(resolve, 5000));
 }

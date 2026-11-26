@@ -1,18 +1,23 @@
-import * as base from './envelope-art-continuous.js?base=20260916-astra1';
+import * as base from './envelope-art-continuous.js?base=opening-motion1';
 
 const clamp=v=>Math.max(0,Math.min(1,v));
 const smooth=(v,a,b)=>{const x=clamp((v-a)/(b-a));return x*x*x*(x*(x*6-15)+10);};
 const mix=(a,b,t)=>a+(b-a)*t;
 const rectMix=(a,b,t)=>({x:mix(a.x,b.x,t),y:mix(a.y,b.y,t),w:mix(a.w,b.w,t),h:mix(a.h,b.h,t)});
-// Clear the pocket before approaching the viewer; no reversal or dead hold.
-const remap=p=>p<=.42?clamp(p)*(.55/.42):mix(.55,1,clamp((p-.42)/.34));
+// Begin lifting once the flap has passed vertical. Keep the card moving as it
+// clears the pocket and the presentation takes over.
+export function envelopePose(progress) {
+  return {
+    angle: smooth(progress,.025,.42)*Math.PI*.96,
+    lift: smooth(progress,.31,.78),
+  };
+}
 
 export const isEnvelope=base.isEnvelope;
 export const envelopeArt=base.envelopeArt;
 export const buildEnvelopeLayers=base.buildEnvelopeLayers;
 export const prepareEnvelope=base.prepareEnvelope;
 export const envelopeLayout=base.envelopeLayout;
-export const envelopePose=p=>base.envelopePose(remap(p));
 const packagingLayers=new WeakMap();
 
 function fit(width,height,aspect,wr=.9,hr=.88){
@@ -30,11 +35,11 @@ function imageRect(image,card){
 export function envelopePresentation(width,height,art,gift,progress){
   const raw=clamp(progress),layout=base.envelopeLayout(width,height,art,false),pose=envelopePose(raw);
   const start={x:layout.x+layout.w*.09,y:layout.y+layout.h*(.12-pose.lift),w:layout.w*.82,h:layout.h*.69};
-  const focus=smooth(raw,.76,1),release=smooth(raw,.80,1);
+  const focus=smooth(raw,.65,1),release=smooth(raw,.73,1);
   const card=rectMix(start,fit(width,height,start.w/start.h,.78,.56),focus);
   const inner=imageRect(gift?.certificateImage,card);
   const image=inner?rectMix(inner,fit(width,height,inner.w/inner.h),release):null;
-  return{card,image,frameOpacity:inner?1-release:1,packagingOpacity:1-smooth(raw,.80,.99),focus};
+  return{card,image,frameOpacity:inner?1-release:1,packagingOpacity:1-smooth(raw,.72,.98),focus};
 }
 function drawFocusedInsert(ctx,gift,{card,image,frameOpacity}){
   ctx.save();
@@ -53,6 +58,7 @@ function drawFocusedInsert(ctx,gift,{card,image,frameOpacity}){
 }
 export function drawEnvelope(ctx,width,height,art,gift,progress=0,options={}){
   const raw=clamp(progress),state=envelopePresentation(width,height,art,gift,raw);
+  const pose=envelopePose(raw);
   const focusing=!options.thumbnail&&state.focus>0;
   const hidden=options.certificateHidden;
   if(focusing){
@@ -61,12 +67,12 @@ export function drawEnvelope(ctx,width,height,art,gift,progress=0,options={}){
     const ratio=ctx.getTransform().a||1,pw=Math.round(width*ratio),ph=Math.round(height*ratio);
     if(layer.width!==pw||layer.height!==ph){layer.width=pw;layer.height=ph;}
     const pc=layer.getContext('2d');pc.setTransform(ratio,0,0,ratio,0,0);
-    base.drawEnvelope(pc,width,height,art,gift,remap(raw),{...options,transparent:true,drawInsert:null});
+    base.drawEnvelope(pc,width,height,art,gift,raw,{...options,pose,transparent:true,drawInsert:null});
     ctx.clearRect(0,0,width,height);
     if(!options.transparent){ctx.fillStyle=options.theme==='dark'?'#0b191b':'#e8f3ef';ctx.fillRect(0,0,width,height);}
     // Fade a completed layer, never the overlapping perspective strips separately.
     ctx.save();ctx.globalAlpha*=state.packagingOpacity;ctx.drawImage(layer,0,0,width,height);ctx.restore();
-  }else base.drawEnvelope(ctx,width,height,art,gift,remap(raw),{...options,...(hidden?{drawInsert:null}:{})});
+  }else base.drawEnvelope(ctx,width,height,art,gift,raw,{...options,pose,...(hidden?{drawInsert:null}:{})});
   // The insert is drawn once, in front only after it has cleared the pocket.
   // No rectangle is painted over the packaging to erase an earlier copy.
   if(focusing&&!hidden)drawFocusedInsert(ctx,gift,state);

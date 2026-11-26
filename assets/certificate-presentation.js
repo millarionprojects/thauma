@@ -68,6 +68,7 @@ export function beginCertificateTransition({scene,opening,reveal,preview,reduced
   reveal.style.transition='none';reveal.style.transform='none';reveal.style.opacity='0';
   reveal.classList.add('handoff-ready');
   let start=null,startFrame=null,end=null,endFrame=null;
+  const scrollX=window.scrollX,scrollY=window.scrollY;
   if(snapshot){
     const box=scene.canvas.getBoundingClientRect();
     const target=preview.getBoundingClientRect();
@@ -86,8 +87,14 @@ export function beginCertificateTransition({scene,opening,reveal,preview,reduced
     if(done)return;if(started===null)started=time;
     const p=clamp((time-started)/duration),t=ease(p);
     opening.style.opacity=String(1-part(p,.06,.72));reveal.style.opacity=String(part(p,.16,.88));
-    if(imageLayer)imageLayer.style.transform=cssMatrix(mixQuad(start,end,t));
-    if(frameLayer){frameLayer.style.transform=cssMatrix(mixQuad(startFrame,endFrame,t));frameLayer.style.opacity=String(1-part(p,.12,.72));}
+    if(imageLayer){
+      // Both endpoints are measured in the initial viewport. Keep the fixed
+      // layers aligned with the page if the recipient scrolls during the handoff.
+      const offsetX=scrollX-window.scrollX,offsetY=scrollY-window.scrollY;
+      const offset=offsetX||offsetY?`translate(${offsetX}px,${offsetY}px) `:'';
+      imageLayer.style.transform=offset+cssMatrix(mixQuad(start,end,t));
+      if(frameLayer){frameLayer.style.transform=offset+cssMatrix(mixQuad(startFrame,endFrame,t));frameLayer.style.opacity=String(1-part(p,.12,.72));}
+    }
     if(p>=1)finish();else raf=requestAnimationFrame(tick);
   };
   raf=requestAnimationFrame(tick);

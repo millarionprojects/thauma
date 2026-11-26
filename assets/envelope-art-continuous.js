@@ -135,10 +135,10 @@ export function envelopeLayout(width, height, art, thumbnail = false) {
   return {w, h, x: (width - w) / 2, y: thumbnail ? (height - h) / 2 : height * .485 - h * .035};
 }
 export function drawEnvelope(ctx, width, height, art, gift, progress = 0,
-  {thumbnail = false, transparent = false, theme = 'light', drawInsert = card} = {}) {
+  {thumbnail = false, transparent = false, theme = 'light', drawInsert = card, pose = envelopePose(progress)} = {}) {
   ctx.clearRect(0, 0, width, height);
   if (!transparent) { ctx.fillStyle = theme === 'dark' ? '#0b191b' : '#e8f3ef'; ctx.fillRect(0, 0, width, height); }
-  const {angle, lift} = envelopePose(progress), {w, h, x, y} = envelopeLayout(width, height, art, thumbnail);
+  const {angle, lift} = pose, {w, h, x, y} = envelopeLayout(width, height, art, thumbnail);
   ctx.save(); ctx.translate(x, y);
   ctx.shadowColor = 'rgba(0,0,0,.18)'; ctx.shadowBlur = w * .035; ctx.shadowOffsetY = h * .035;
   ctx.drawImage(art.back, 0, 0, w, h); ctx.shadowColor = 'transparent';

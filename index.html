@@ -8,18 +8,18 @@
   <meta name="theme-color" content="#f5fbfb" />
   <title>Thauma — красивая цифровая упаковка</title>
   <meta name="description" content="Thauma — персональные цифровые подарки и шесть премиальных сцен открытия." />
-  <script type="importmap">{"imports":{"./assets/scene-engine-DthTCrw0.js":"./assets/scene-engine-preview.js?v=20260916-astra1","./assets/envelope-art-continuous.js":"./assets/envelope-art-preview.js?v=20260916-astra1","./assets/envelope-art-preview.js":"./assets/envelope-art-preview.js?v=20260916-astra1","./assets/envelope-scenes-continuous.js":"./assets/envelope-scenes-preview.js?v=20260916-astra1"}}</script>
-  <script type="module" crossorigin src="./assets/main-continuous-review.js?v=20261002-loading1"></script>
-  <script type="module" src="./assets/step-navigation.js"></script>
+  <script type="importmap">{"imports":{"./assets/scene-engine-DthTCrw0.js":"./assets/scene-engine-preview.js?v=opening-motion1","./assets/envelope-art-continuous.js":"./assets/envelope-art-preview.js?v=opening-motion1","./assets/envelope-art-preview.js":"./assets/envelope-art-preview.js?v=opening-motion1","./assets/envelope-scenes-continuous.js":"./assets/envelope-scenes-preview.js?v=20260916-astra1"}}</script>
+  <script type="module" crossorigin src="./assets/main-continuous-review.js?v=20261126-preview"></script>
+  <script type="module" src="./assets/step-navigation.js?v=opening-motion1"></script>
   <link rel="stylesheet" href="./assets/step-navigation.css">
   <link rel="modulepreload" crossorigin href="./assets/experience-CsT7v0Lg.js?v=20261002-loading1">
-  <link rel="modulepreload" crossorigin href="./assets/scene-engine-preview.js?v=20260916-astra1">
+  <link rel="modulepreload" crossorigin href="./assets/scene-engine-preview.js?v=opening-motion1">
   <link rel="stylesheet" crossorigin href="./assets/experience-C9sx0h_T.css">
   <link rel="stylesheet" crossorigin href="./assets/main-S7NIwtRs.css">
   <link rel="stylesheet" href="./assets/layout-continuous.css?v=20260921-nav2">
   <link rel="stylesheet" href="./assets/audio-trim.css">
   <link rel="stylesheet" href="./assets/sharing-preview.css?v=20261002-loading1">
-  <script type="module" src="./assets/mobile-offset.js"></script>
+  <script type="module" src="./assets/mobile-offset.js?v=opening-motion1"></script>
 </head>
 <body>
 <header class="header">
@@ -63,7 +63,8 @@
       <button class="design-card" data-design="him"><div class="design-preview black-preview"><div class="tiny-box him-box"></div></div><div><b>Подарок для него</b><span>Матовая чёрная коробка</span></div></button>
       <button class="design-card" data-design="case"><div class="design-preview case-preview"><div class="tiny-case"></div></div><div><b>Футуристичный кейс</b><span>Технологичный кейс с подсветкой</span></div></button>
     </div>
-    <div class="design-demo-row"><button id="selectedDesignDemo" class="button secondary">Предпросмотр на этом устройстве</button></div>
+    <div class="design-demo-row"><button id="selectedDesignDemo" type="button" class="button secondary">Предпросмотр на этом устройстве</button></div>
+    <div id="previewReady" hidden><div class="design-demo-row"><a class="button secondary" target="_blank" rel="opener">Открыть предпросмотр в новой вкладке</a></div></div>
   </section>
 
   <section id="create" class="section creator-section">
@@ -93,15 +94,4 @@
 </main>
 <footer><a class="brand" href="#top"><span class="brand-mark"><svg class="tau-mark" viewBox="0 0 88 96" aria-hidden="true" focusable="false"><path fill="currentColor" d="M7 29C14 9 27 12 38 15C53 19 67 20 80 8C78 23 69 31 53 27L31 24C20 21 13 23 7 29ZM47 24L60 25C51 37 42 57 45 69C47 78 57 75 65 67C61 86 41 93 32 80C23 66 35 39 47 24Z"/></svg></span><span>Thauma</span></a><p>Цифровые подарки с настоящим моментом открытия.</p></footer>
 <div id="toast" class="toast" role="status"></div>
-<script type="module">
-  const keepCopperHero = () => {
-    const hero = document.getElementById('heroScene');
-    const demo = document.querySelector('.hero-actions a.secondary');
-    if (hero) hero.src = 'media/envelope-copper-cutout.webp';
-    if (demo) demo.href = 'open.html?demo=1&design=envelope-copper';
-  };
-  keepCopperHero();
-  document.getElementById('themeToggle')?.addEventListener('click', () => queueMicrotask(keepCopperHero));
-  document.getElementById('langToggle')?.addEventListener('click', () => queueMicrotask(keepCopperHero));
-</script>
 </body></html>
