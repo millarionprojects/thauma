@@ -7,7 +7,6 @@ const remoteId = /^[a-f0-9]{64}$/;
 const localId = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 const MAX_FILE = 25 * 1024 * 1024;
 const MAX_TOTAL = 30 * 1024 * 1024;
-let available = false;
 
 function endpoint(path) {
   const url = new URL(root);
@@ -62,9 +61,14 @@ function fail(code) {
     rate_limited: ['Слишком много попыток. Подождите минуту и попробуйте снова.', 'Too many attempts. Wait a minute and try again.'],
     invalid_file: ['Не удалось прочитать файл. Выберите PDF, JPG, PNG или WEBP; для аудио — MP3, M4A, WAV, OGG, WEBM или AAC.', 'Could not read the file. Use PDF, JPG, PNG or WEBP; for audio use MP3, M4A, WAV, OGG, WEBM or AAC.'],
     invalid_metadata: ['Проверьте название и поздравление.', 'Check the title and greeting.'],
-    unavailable: ['Не удалось отправить подарок. Проверьте соединение и попробуйте снова. Форма сохранена.', 'Could not send the gift. Check your connection and retry. Your form is preserved.']
+    network: ['Не удалось отправить подарок. Проверьте подключение к интернету и попробуйте снова.', 'Could not send the gift. Check your internet connection and try again.'],
+    timeout: ['Сервис отправки не ответил вовремя. Ссылка на подарок не получена.', 'The gift service did not respond in time. No gift link was received.'],
+    unavailable: ['Сервис отправки временно недоступен. Попробуйте чуть позже.', 'The gift service is temporarily unavailable. Try again later.'],
+    invalid_response: ['Сервис отправки вернул неожиданный ответ. Ссылка на подарок не получена.', 'The gift service returned an unexpected response. No gift link was received.']
   };
-  const error = new Error((messages[code] || messages.unavailable)[en ? 1 : 0]);
+  const reason = typeof code === 'string' && Object.hasOwn(messages, code) ? code : 'unavailable';
+  const error = new Error(messages[reason][en ? 1 : 0]);
+  error.code = reason;
   error.userMessage = error.message;
   return error;
 }
@@ -75,11 +79,10 @@ export async function checkSharing() {
     const config = await request('/api/config', {
       credentials:'omit', cache:'no-store'
     }, response => response.ok ? response.json() : null, 7000);
-    available = config?.publicSharing === true && config.audioSharing === true;
+    return config?.publicSharing === true && config.audioSharing === true;
   } catch {
-    available = false;
+    return false;
   }
-  return available;
 }
 
 export async function saveGift(gift) {
@@ -87,11 +90,11 @@ export async function saveGift(gift) {
     await window.MagixDB.put(gift);
     return { id: gift.id, local: true };
   }
+  // The config probe is advisory. Let the upload report its own availability.
   if (!gift.file?.blob?.size) throw fail('certificate_required');
   const attachments = [gift.file, gift.audio].filter(Boolean);
   if (attachments.some(item => !item.blob?.size || item.blob.size > MAX_FILE) ||
       attachments.reduce((size, item) => size + item.blob.size, 0) > MAX_TOTAL) throw fail('too_large');
-  if (!available && !await checkSharing()) throw fail('unavailable');
   const { title, amount, message, design, lang, theme } = gift;
   const body = new FormData();
   body.set('metadata', JSON.stringify({ title, amount, message, design, lang, theme }));
@@ -112,16 +115,15 @@ export async function saveGift(gift) {
     }, async response => {
       if (!response.ok) {
         const payload = await response.json().catch(() => ({}));
-        throw fail(payload.error);
+        throw fail(payload?.error);
       }
-      return response.json();
+      return response.json().catch(() => { throw fail('invalid_response'); });
     }, 120000);
-    if (!remoteId.test(saved.id) || !Number.isFinite(saved.expiresAt)) throw fail('unavailable');
+    if (!remoteId.test(saved?.id) || !Number.isFinite(saved.expiresAt)) throw fail('invalid_response');
     return { id: saved.id, local: false, expiresAt: saved.expiresAt };
   } catch (error) {
-    if (error.userMessage) throw error;
-    available = false;
-    throw fail('unavailable');
+    if (error?.userMessage) throw error;
+    throw fail(error?.code === 'LOADING_TIMEOUT' ? 'timeout' : 'network');
   }
 }
 

@@ -45,14 +45,14 @@ async function post(env, data = form(), origin = ORIGIN) {
 async function get(env, path, method = 'GET', origin = ORIGIN) {
   return worker.fetch(new Request(ROOT + path, { method, headers: origin ? { Origin: origin } : {} }), env);
 }
-function client(env, { root = ROOT, fetcher, localGet = async () => { throw new Error('Recipient has no local gift'); }, localPut = async () => { throw new Error('Must not fall back to local storage'); } } = {}) {
+function client(env, { root = ROOT, fetcher, deadline = withDeadline, localGet = async () => { throw new Error('Recipient has no local gift'); }, localPut = async () => { throw new Error('Must not fall back to local storage'); } } = {}) {
   const fetch = fetcher || ((url, init = {}) => worker.fetch(new Request(url, {
     ...init, headers: { ...init.headers, Origin: ORIGIN }
   }), env));
   const source = clientSource.replace(/^import[^;]+;/gm, '').replace(/export (?=(?:async )?(?:function|const))/g, '');
   return new Function('API_BASE', 'fetch', 'window', 'document', 'URL', 'FormData', 'Blob', 'AbortSignal', 'withDeadline',
     source + '\nreturn { checkSharing, saveGift, loadGift, loadGiftAudio, publicSharing };'
-  )(root, fetch, { MagixDB: { get: localGet, put: localPut } }, { documentElement: { lang: 'ru' } }, URL, FormData, Blob, AbortSignal, withDeadline);
+  )(root, fetch, { MagixDB: { get: localGet, put: localPut } }, { documentElement: { lang: 'ru' } }, URL, FormData, Blob, AbortSignal, deadline);
 }
 function gift() {
   return { id: crypto.randomUUID(), ...META, file: { name: 'сертификат.pdf', type: PDF.type, blob: PDF }, audio: { name: 'voice.wav', type: WAV.type, blob: WAV } };
@@ -185,11 +185,61 @@ test('unconfigured backend does not advertise public sharing', async () => {
   assert.equal((await response.json()).publicSharing, false);
 });
 
+test('an unsuccessful config probe does not prevent sending a gift', async () => {
+  const env = environment(), paths = [];
+  const sender = client(env, { fetcher: async (url, init) => {
+    const path = new URL(url).pathname;
+    paths.push(path);
+    if (path === '/api/config') throw new TypeError('Config request failed');
+    return worker.fetch(new Request(url, { ...init, headers: { Origin: ORIGIN } }), env);
+  } });
+  assert.equal(await sender.checkSharing(), false);
+  const saved = await sender.saveGift(gift());
+  assert.equal(saved.local, false);
+  assert.match(saved.id, /^[a-f0-9]{64}$/);
+  assert.deepEqual(paths, ['/api/config', '/api/gifts']);
+});
+
 test('network failure preserves the error instead of creating a misleading local link', async () => {
   const env = environment();
-  const broken = client(env, { fetcher: async () => { throw new TypeError('Network disconnected'); } });
-  await assert.rejects(broken.saveGift(gift()), error => Boolean(error.userMessage));
+  const requests = [];
+  const broken = client(env, { fetcher: async (url, init) => {
+    requests.push([url, init.method]);
+    throw new TypeError('Network disconnected');
+  } });
+  await assert.rejects(broken.saveGift(gift()), error => error.code === 'network' && /подключение/.test(error.userMessage));
+  assert.deepEqual(requests, [[ROOT + '/api/gifts', 'POST']]);
   assert.equal(env.GIFTS.data.size, 0);
+});
+
+test('an upload timeout aborts the request without resending', async () => {
+  const env = environment(), requests = [];
+  const sender = client(env, {
+    deadline: (work, _duration, options) => withDeadline(work, 5, options),
+    fetcher: (_url, options) => {
+      requests.push(options);
+      return new Promise(() => {});
+    }
+  });
+  await assert.rejects(sender.saveGift(gift()), error => error.code === 'timeout' && /вовремя/.test(error.userMessage));
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].method, 'POST');
+  assert.equal(requests[0].signal.aborted, true);
+});
+
+test('server unavailability and an invalid success response are reported separately', async () => {
+  const env = environment();
+  const scenarios = [
+    ['unavailable', new Response('{"error":"unavailable"}', { status: 503 }), /временно недоступен/],
+    ['invalid_response', new Response('null', { status: 201 }), /неожиданный ответ/],
+    ['invalid_response', new Response('<html>Error</html>', { status: 201 }), /неожиданный ответ/]
+  ];
+  for (const [code, response, message] of scenarios) {
+    let requests = 0;
+    const sender = client(env, { fetcher: async () => { requests++; return response; } });
+    await assert.rejects(sender.saveGift(gift()), error => error.code === code && message.test(error.userMessage));
+    assert.equal(requests, 1);
+  }
 });
 
 test('missing gifts differ from service errors and incomplete attachments', async () => {

@@ -1,9 +1,9 @@
 import {withDeadline} from './loading-deadline.js?v=20261002-loading1';
-import {loadGiftAudio} from './gift-api.js?v=20261002-loading1';
-import {mountLocalGiftSharing,isLocalGiftId} from './local-gift-sharing.js?v=20261002-loading1';
+import {loadGiftAudio} from './gift-api.js?v=sharing-retry1';
+import {mountLocalGiftSharing,isLocalGiftId} from './local-gift-sharing.js?v=sharing-retry1';
 import { createGiftScene } from "./envelope-scenes-continuous.js";
 import { mountAudioExport, prepareSoundtrack, recordingLength } from "./export-audio.js";
-import { _ as z, t as o, s as G, b as W, l as q, r as ie, g as oe } from "./copy-review.js?v=20261002-loading1";
+import { _ as z, t as o, s as G, b as W, l as q, r as ie, g as oe } from "./copy-review.js?v=sharing-retry1";
 import { G as ee, D as Y, d as re, a as $ } from "./scene-engine-DthTCrw0.js";
 import { beginCertificateTransition, drawExportPresentation, PRESENTATION_SECONDS } from './certificate-presentation.js?v=opening-motion1';
 import { verifyVideo, waitForMedia } from './export-integrity.js?v=20261003-save1';

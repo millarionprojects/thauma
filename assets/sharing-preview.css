@@ -13,3 +13,10 @@
 .recording-mode { display: grid; gap: 6px; margin-bottom: 12px; }
 .recording-mode select { width: 100%; }
 .recording-mode-hint { font-size: 14px; line-height: 1.5; }
+
+.gift-send-feedback:not([hidden]) {
+  display: grid; gap: 12px; padding: 14px; border: 1px solid var(--line); border-radius: 16px;
+}
+.gift-send-feedback [hidden] { display: none; }
+.gift-send-feedback p { margin: 0; font-size: 14px; line-height: 1.5; }
+.gift-send-feedback .button { justify-self: start; max-width: 100%; text-align: center; }

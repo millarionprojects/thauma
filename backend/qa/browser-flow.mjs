@@ -227,7 +227,8 @@ try {
   assert.equal(await senderPage.locator('#giftTitle').inputValue(), 'Сохрани мою форму');
   assert.equal(await senderPage.locator('.share-url').innerText(), link);
   assert.equal(objects.size, count);
-  assert.match(await senderPage.locator('#toast').innerText(), /Не удалось отправить/);
+  assert.match(await senderPage.locator('#giftSendMessage').innerText(), /Не удалось отправить/);
+  assert.equal(await senderPage.locator('#giftSendPreview').isVisible(), true);
   console.log('PASS: failed upload preserves form and creates no new link');
 
   cloud = false;
