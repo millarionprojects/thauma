@@ -1,0 +1,105 @@
+:root,
+:root[data-theme] {
+  color-scheme: light;
+  --thauma-sky: #e5f4ff;
+  --thauma-sky-glow: #bce5ff;
+  --thauma-accent: #781d46;
+  --thauma-action: #751b43;
+  --thauma-action-end: #943056;
+  --thauma-control-edge: #748da3;
+  --bg: var(--thauma-sky);
+  --surface: #f7fbff;
+  --surface2: #daedfc;
+  --soft: var(--surface2);
+  --text: #15263c;
+  --ink: var(--text);
+  --muted: #4c6078;
+  --line: #b4cde1;
+  --teal: var(--thauma-accent);
+  --teal2: var(--thauma-action-end);
+  --header: rgba(229, 244, 255, .88);
+  --shadow: 0 28px 80px rgba(35, 64, 102, .13);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --thauma-sky: #10213a;
+  --thauma-sky-glow: #204c73;
+  --thauma-accent: #ffb1cc;
+  --thauma-action: #87234d;
+  --thauma-action-end: #a33762;
+  --thauma-control-edge: #7995af;
+  --surface: #172e4a;
+  --surface2: #1f3b5b;
+  --text: #eef6ff;
+  --muted: #bdd1e5;
+  --line: #3b5672;
+  --header: rgba(16, 33, 58, .88);
+  --shadow: 0 28px 80px rgba(0, 8, 23, .4);
+}
+
+body {
+  background: var(--bg);
+}
+
+.hero {
+  background: radial-gradient(ellipse at 78% 44%, var(--thauma-sky-glow), transparent 58%);
+}
+
+.eyebrow,
+.section-head > span {
+  background: var(--surface2);
+  border-color: var(--line);
+}
+
+.form-fields input,
+.form-fields textarea,
+.form-fields select,
+.button.secondary,
+.action.secondary,
+.icon-button {
+  border-color: var(--thauma-control-edge);
+}
+
+.button.primary,
+.action.primary,
+:root[data-theme] .round-button,
+.result-ready .success-mark {
+  background: linear-gradient(142deg, var(--thauma-action), var(--thauma-action-end));
+  color: #fff;
+}
+
+.button.primary,
+.round-button,
+.round-button:hover,
+.result-ready .success-mark {
+  box-shadow: 0 16px 36px rgba(92, 18, 55, .24);
+}
+
+.design-preview,
+html[data-theme="dark"] .design-preview {
+  background: var(--surface2);
+}
+
+.tiny-envelope i {
+  background: linear-gradient(145deg, #b94468, #58132f);
+  box-shadow: 0 4px 12px rgba(88, 19, 47, .3);
+}
+
+.audio-trim input[type="range"],
+.export-options input {
+  accent-color: var(--thauma-accent);
+}
+
+.wave-host {
+  background: #162f4b;
+  border-color: #436886;
+}
+
+.wave-track {
+  background: #264e71;
+}
+
+.export-options .warning {
+  color: var(--thauma-accent);
+}

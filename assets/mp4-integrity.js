@@ -100,14 +100,19 @@ function fragment(v,offset,tracks,ranges){
     if(flags&32)p+=4;
     if(p>tfhd.end)fail('Truncated MP4 fragment defaults');
     let time=tfdt?(v.getUint8(tfdt.data)===1?u64(v,tfdt.data+4):u32(v,tfdt.data+4)):t.last;
-    if(t.first===null)t.first=time;
-    if(Math.abs(time-t.last)>t.timescale*.35&&t.samples)fail('Discontinuous MP4 recording');
-    let cursor=base;
+    let cursor=base, hasSamples=false;
     for(const run of boxes(v,traf.data,traf.end).filter(b=>b.type==='trun')){
       const bits=u32(v,run.data)&0xffffff,count=u32(v,run.data+4);p=run.data+8;
       if(bits&1){cursor=base+v.getInt32(p);p+=4;}
       if(bits&4)p+=4;
       const start=cursor;
+      // A recorder can include an empty audio run after the soundtrack ends.
+      // Its decode time does not move that track's clock.
+      if(count&&!hasSamples){
+        if(t.first===null)t.first=time;
+        if(Math.abs(time-t.last)>t.timescale*.35&&t.samples)fail('Discontinuous MP4 recording');
+        hasSamples=true;
+      }
       for(let i=0;i<count;i++){
         const dt=bits&0x100?u32(v,p):duration;if(bits&0x100)p+=4;
         const bytes=bits&0x200?u32(v,p):size;if(bits&0x200)p+=4;
@@ -118,7 +123,7 @@ function fragment(v,offset,tracks,ranges){
       }
       if(count&&!within(ranges,start,cursor))fail('Missing MP4 fragment bytes');
     }
-    previousEnd=cursor;t.last=time;t.duration=(time-t.first)/t.timescale;
+    if(hasSamples){previousEnd=cursor;t.last=time;t.duration=(time-t.first)/t.timescale;}
   }
 }
 

@@ -4,7 +4,7 @@
   var stage = document.getElementById('giftStage'), panel = null;
   function unavailable() {
     if (panel || stage.dataset.state !== 'loading') return;
-    var en = document.documentElement.lang === 'en';
+    var en = (new URLSearchParams(location.search).get('lang') || document.documentElement.lang) === 'en';
     var status = document.getElementById('sceneLoading');
     status.textContent = en ? 'The opening could not load. Please try again.' : 'Не удалось загрузить открытие. Попробуйте ещё раз.';
     panel = document.createElement('aside');
@@ -22,7 +22,7 @@
     panel.append(message, retry, back); stage.before(panel);
   }
   var timer = setTimeout(unavailable, 15000);
-  import('./open-continuous-review.js?v=sharing-retry1').then(function () {
+  import('./open-continuous-review.js?v=certificate-flight1').then(function () {
     clearTimeout(timer);
     if (panel) { panel.remove(); panel = null; }
   }).catch(function () {

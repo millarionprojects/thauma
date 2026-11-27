@@ -49,6 +49,53 @@ function overlay(image){
   document.body.append(c);return c;
 }
 
+// The envelope timeline owns the full motion. Once the image clears the
+// pocket, draw the same rectangle above the clipped canvas until it reaches
+// the measured DOM certificate position.
+export function prepareEnvelopeFlight({scene,opening,reveal,preview}){
+  const image=scene.gift.certificateImage;
+  const layer=overlay(image);
+  layer.hidden=true;
+  opening.style.transition='none';
+  reveal.classList.add('handoff-ready');
+  preview.classList.add('certificate-in-flight');
+
+  const ratio=(image.naturalWidth||image.width)/(image.naturalHeight||image.height);
+  let destination=null,measuredWidth=0,measuredHeight=0;
+  const invalidate=()=>{destination=null;};
+  window.addEventListener('resize',invalidate);
+  return{
+    target(){
+      if(destination&&scene.width===measuredWidth&&scene.height===measuredHeight)return destination;
+      const canvas=scene.canvas.getBoundingClientRect(),box=preview.getBoundingClientRect();
+      if(!canvas.width||!canvas.height||!preview.clientWidth||!preview.clientHeight)return null;
+      const fitted=fitRect({left:box.left+preview.clientLeft,top:box.top+preview.clientTop,width:preview.clientWidth,height:preview.clientHeight},ratio);
+      const sx=scene.width/canvas.width,sy=scene.height/canvas.height;
+      measuredWidth=scene.width;
+      measuredHeight=scene.height;
+      destination={x:(fitted.left-canvas.left)*sx,y:(fitted.top-canvas.top)*sy,w:fitted.width*sx,h:fitted.height*sy};
+      return destination;
+    },
+    update(rect,progress){
+      if(!rect)return;
+      const box=scene.canvas.getBoundingClientRect();
+      layer.style.transform=cssMatrix(mapQuad(rectQuad({left:rect.x,top:rect.y,width:rect.w,height:rect.h}),box,scene.width,scene.height));
+      layer.hidden=false;
+      opening.style.opacity=String(1-part(progress,.72,.98));
+      reveal.style.opacity=String(part(progress,.73,1));
+    },
+    dispose(){
+      window.removeEventListener('resize',invalidate);
+      layer.remove();
+      reveal.classList.remove('handoff-ready');
+      preview.classList.remove('certificate-in-flight');
+      opening.style.opacity='';
+      opening.style.transition='';
+      reveal.style.opacity='';
+    },
+  };
+}
+
 export function beginCertificateTransition({scene,opening,reveal,preview,reducedMotion=false}){
   let resolve,done=false,raf=0,imageLayer=null,frameLayer=null;
   const finished=new Promise(r=>{resolve=r;});
@@ -125,7 +172,7 @@ export function drawQuad(ctx,image,quad){
 }
 export function drawExportPresentation(ctx,scene,box,progress){
   const p=clamp(progress),t=ease(p);
-  if(p<=0){ctx.drawImage(scene.canvas,box.left,box.top,box.width,box.height);return;}
+  if(p<=0||scene.continuousCertificate){ctx.drawImage(scene.canvas,box.left,box.top,box.width,box.height);return;}
   if(!scene.presentationSnapshot)scene.presentationSnapshot=certificateSnapshot(scene);
   const snapshot=scene.presentationSnapshot;
   if(!snapshot){ctx.drawImage(scene.canvas,box.left,box.top,box.width,box.height);return;}

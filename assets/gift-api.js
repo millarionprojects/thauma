@@ -127,27 +127,41 @@ export async function saveGift(gift) {
   }
 }
 
-export async function loadGift(id, {deferAudio = false, signal, onProgress} = {}) {
+async function loadPhase(stage, work) {
+  try { return await work; }
+  catch (cause) {
+    const error = new Error(cause?.message || 'Gift unavailable', {cause});
+    error.stage = stage;
+    throw error;
+  }
+}
+
+export async function loadGift(id, {deferAudio = false, signal, onProgress, onMetadata} = {}) {
   if (!id) return null;
-  if (localId.test(id)) return window.MagixDB.get(id);
+  if (localId.test(id)) {
+    const gift = await window.MagixDB.get(id);
+    if (gift) onMetadata?.(gift);
+    return gift;
+  }
   if (!remoteId.test(id)) return null;
   if (!publicSharing) throw new Error('Gift sharing is not configured');
   onProgress?.('metadata');
-  const gift = await request('/api/gifts/' + id, {
+  const gift = await loadPhase('metadata', request('/api/gifts/' + id, {
     credentials:'omit', cache:'no-store'
   }, async response => {
     if (response.status === 404 || response.status === 410) return null;
     if (!response.ok) throw new Error('Gift unavailable');
     return response.json();
-  }, 15000, signal);
+  }, 15000, signal));
   if (!gift) return null;
   if (gift.id !== id) throw new Error('Invalid gift response');
   // These URLs are constructed locally; metadata cannot redirect downloads.
   if (gift.audio) gift.audio.url = endpoint('/api/gifts/' + id + '/audio');
+  onMetadata?.(gift);
   onProgress?.('certificate');
   await Promise.all(['file', 'audio'].map(async key => {
     if (!gift[key] || (key === 'audio' && deferAudio)) return;
-    gift[key].blob = await attachment(id, key, gift[key], signal);
+    gift[key].blob = await loadPhase(key === 'file' ? 'certificate' : 'audio', attachment(id, key, gift[key], signal));
   }));
   return gift;
 }

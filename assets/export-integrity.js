@@ -1,4 +1,4 @@
-import {inspectMp4} from './mp4-integrity.js?v=20261003-duration1';
+import {inspectMp4} from './mp4-integrity.js?v=certificate-flight1';
 // A non-empty recorder Blob is not evidence of a complete movie.
 export function checkDurationRange(actual, minimum, maximum) {
   if (!Number.isFinite(actual) || actual < minimum - .35 || actual > maximum + .75) {

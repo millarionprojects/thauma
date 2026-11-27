@@ -30,6 +30,6 @@ export async function prepareSoundtrack(blob,enabled,signal){
   if(!Number.isFinite(buffer.duration)||buffer.duration<=0)throw Error('Empty audio');
   source=context.createBufferSource();source.buffer=buffer;
   destination=context.createMediaStreamDestination();source.connect(destination);
-  return {duration:buffer.duration,track:destination.stream.getAudioTracks()[0],start(){source.start();},async close(){signal?.removeEventListener('abort',abort);await close();}};
+  return {buffer,duration:buffer.duration,track:destination.stream.getAudioTracks()[0],start(){source.start();},async close(){signal?.removeEventListener('abort',abort);await close();}};
  }catch(error){signal?.removeEventListener('abort',abort);await close();throw error;}
 }

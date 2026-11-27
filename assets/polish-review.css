@@ -37,3 +37,5 @@ html{scroll-padding-top:var(--thauma-header-height)}
 .certificate-preview img,.certificate-preview canvas[data-pdf-first-page]{width:100%!important;height:100%!important;max-width:100%!important;max-height:100%!important;object-fit:contain!important;flex:none}
 .certificate-in-flight>*{visibility:hidden!important}
 .certificate-flight{position:fixed;left:0;top:0;width:1px;height:1px;margin:0;padding:0;border:0;border-radius:0;z-index:1000;pointer-events:none;transform-origin:0 0;will-change:transform,opacity}
+.gift-stage[data-envelope-certificate] .certificate-preview{background:transparent;border:0;border-radius:0;box-shadow:none;padding:0}
+#giftAudioStatus:empty{display:none}

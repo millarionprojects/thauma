@@ -1,10 +1,12 @@
+import { tintIvorySeal } from './ivory-envelope-seal.js';
+
 // Shared artwork for the picker, opening and export. Only packaging is cached.
 const cache = new Map();
 export const isEnvelope = design => ['envelope', 'envelope-gold', 'envelope-copper'].includes(design);
 export const envelopeArt = {
   'envelope-copper': {file: 'envelope-copper-cutout.webp', box: [73, 71, 878, 560]},
   'envelope-gold': {file: 'envelope-graphite-gold.webp', box: [93.3, 87.5, 1095, 701]},
-  envelope: {file: 'envelope-ivory.webp', box: [93.3, 87.5, 1095, 701]},
+  envelope: {file: 'envelope-ivory.webp', box: [93.3, 87.5, 1095, 701], burgundySeal: true},
 };
 const clamp = x => Math.max(0, Math.min(1, x));
 const smooth = (value, start, end) => {
@@ -37,6 +39,7 @@ export function buildEnvelopeLayers(image, spec) {
   const w = 1000, h = Math.round(w * spec.box[3] / spec.box[2]);
   const closed = surface(w, h), c = closed.getContext('2d');
   c.drawImage(image, ...spec.box, 0, 0, w, h);
+  if (spec.burgundySeal) tintIvorySeal(closed);
   // The same paper supplies the previously hidden lining.
   const swatch = surface(180, 84);
   swatch.getContext('2d').drawImage(closed, w * .38, h * .075, w * .18, h * .13, 0, 0, 180, 84);
@@ -51,6 +54,11 @@ export function buildEnvelopeLayers(image, spec) {
   const shade = b.createLinearGradient(0, 0, 0, h);
   shade.addColorStop(0, 'rgba(0,0,0,.10)'); shade.addColorStop(.75, 'rgba(0,0,0,.33)');
   b.fillStyle = shade; b.fillRect(0, 0, w, h);
+  const shadowMargin = Math.round(w * .12);
+  const shadowedBack = surface(w + shadowMargin * 2, h + shadowMargin * 2);
+  const shadow = shadowedBack.getContext('2d');
+  shadow.shadowColor = 'rgba(0,0,0,.18)'; shadow.shadowBlur = w * .035; shadow.shadowOffsetY = h * .035;
+  shadow.drawImage(back, shadowMargin, shadowMargin);
   const front = surface(w, h), f = front.getContext('2d');
   paperOutline(f, w, h); sealOutline(f, w, h); f.clip(); f.drawImage(closed, 0, 0);
   const inner = surface(w, h), i = inner.getContext('2d');
@@ -86,7 +94,7 @@ export function buildEnvelopeLayers(image, spec) {
   }
   bc.putImageData(pixels,0,0);
   p.drawImage(body,0,0);
-  return {closed, back, front, inner, pocket, width: w, height: h};
+  return {closed, back, shadowedBack, shadowMargin, front, inner, pocket, width: w, height: h};
 }
 export async function prepareEnvelope(design) {
   if (!isEnvelope(design)) return null;
@@ -119,7 +127,7 @@ function flap(ctx, art, w, h, angle) {
   // Perspective strips keep the top hinge fixed while the paper unfolds.
   if (Math.abs(facing) < .004) return;
   ctx.save(); ctx.scale(1, Math.sign(facing));
-  const strips = 100, focal = w * 3.5;
+  const strips = Math.min(56, Math.max(24, Math.ceil(h / 6))), focal = w * 3.5;
   for (let row = 0; row < strips; row++) {
     const y0 = h * row / strips, y1 = h * (row + 1) / strips;
     const s0 = focal / (focal - y0 * Math.sin(angle)), s1 = focal / (focal - y1 * Math.sin(angle));
@@ -135,13 +143,15 @@ export function envelopeLayout(width, height, art, thumbnail = false) {
   return {w, h, x: (width - w) / 2, y: thumbnail ? (height - h) / 2 : height * .485 - h * .035};
 }
 export function drawEnvelope(ctx, width, height, art, gift, progress = 0,
-  {thumbnail = false, transparent = false, theme = 'light', drawInsert = card, pose = envelopePose(progress)} = {}) {
+  {thumbnail = false, transparent = false, theme = 'light', background, drawInsert = card, pose = envelopePose(progress)} = {}) {
   ctx.clearRect(0, 0, width, height);
-  if (!transparent) { ctx.fillStyle = theme === 'dark' ? '#0b191b' : '#e8f3ef'; ctx.fillRect(0, 0, width, height); }
+  if (!transparent) { ctx.fillStyle = background || (theme === 'dark' ? '#0b191b' : '#e8f3ef'); ctx.fillRect(0, 0, width, height); }
   const {angle, lift} = pose, {w, h, x, y} = envelopeLayout(width, height, art, thumbnail);
   ctx.save(); ctx.translate(x, y);
-  ctx.shadowColor = 'rgba(0,0,0,.18)'; ctx.shadowBlur = w * .035; ctx.shadowOffsetY = h * .035;
-  ctx.drawImage(art.back, 0, 0, w, h); ctx.shadowColor = 'transparent';
+  if (art.shadowedBack) {
+    const margin = art.shadowMargin * w / art.width;
+    ctx.drawImage(art.shadowedBack, -margin, -margin, w + margin * 2, h + margin * 2);
+  } else ctx.drawImage(art.back, 0, 0, w, h);
   if (angle > Math.PI / 2) flap(ctx, art, w, h, angle);
   ctx.restore();
   ctx.save(); ctx.translate(x, y);

@@ -28,13 +28,14 @@ export async function createGiftScene(canvas, options, OriginalScene) {
 }
 
 export async function renderEnvelopePreviews(theme, sceneName) {
+  const background = getComputedStyle(document.documentElement).getPropertyValue('--thauma-sky').trim();
   const results = await Promise.allSettled(['envelope', 'envelope-gold', 'envelope-copper'].map(async design => {
     const target = document.querySelector(`.design-card[data-design="${design}"] .design-preview`);
     if (!target) return;
     const art = await prepareEnvelope(design), canvas = document.createElement('canvas');
     if (design === 'envelope-copper') keepCopperDetails(art);
     canvas.width = 600; canvas.height = 470;
-    drawEnvelope(canvas.getContext('2d'), 600, 470, art, {}, 0, {thumbnail: true, theme});
+    drawEnvelope(canvas.getContext('2d'), 600, 470, art, {}, 0, {thumbnail: true, theme, background});
     const image = new Image(); image.alt = sceneName(design); image.width = 600; image.height = 470;
     image.src = canvas.toDataURL('image/webp', .92); target.replaceChildren(image);
   }));

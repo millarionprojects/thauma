@@ -1,4 +1,5 @@
 import * as base from './scene-engine-DthTCrw0.js?base=1';
+import { designSeconds } from './gift-designs.js';
 
 const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
 const mix=(a,b,t)=>a+(b-a)*t;
@@ -6,7 +7,7 @@ const smooth=(v,a,b)=>{const x=clamp((v-a)/(b-a));return x*x*x*(x*(x*6-15)+10);}
 
 export const a=base.a;
 export const d=base.d;
-export const D={...base.D,classic:5.8,envelope:5.6,'envelope-gold':5.6,'envelope-copper':5.6,scroll:5.5,jewelry:5.8,balloon:5.5,him:6.0,case:6.1};
+export const D=designSeconds;
 
 function polishMaterials(root,design){
   const seen=new Set();
