@@ -7,6 +7,9 @@ const remoteId = /^[a-f0-9]{64}$/;
 const localId = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 const MAX_FILE = 25 * 1024 * 1024;
 const MAX_TOTAL = 30 * 1024 * 1024;
+const MAX_VIDEO = 40 * 1024 * 1024;
+const MAX_APPROVED_TOTAL = 50 * 1024 * 1024;
+const publicationKeys = new WeakMap();
 
 function endpoint(path) {
   const url = new URL(root);
@@ -58,6 +61,9 @@ function fail(code) {
   const messages = {
     certificate_required: ['Сначала добавьте сертификат.', 'Attach a certificate first.'],
     too_large: ['Каждый файл должен быть до 25 МБ, сертификат и аудио вместе — до 30 МБ.', 'Each file must be up to 25 MB; certificate and audio together up to 30 MB.'],
+    approved_too_large: ['Для отправки сертификат должен быть до 25 МБ, видео до 40 МБ, оба файла вместе до 50 МБ.', 'Use a certificate up to 25 MB and a video up to 40 MB, up to 50 MB together.'],
+    invalid_video: ['Не удалось прочитать видео. Подготовьте ролик ещё раз.', 'The video could not be read. Prepare it again.'],
+    approval_expired: ['Срок ссылки истёк. Утвердите отправку ещё раз для получения новой ссылки.', 'This link has expired. Approve sending again to get a new link.'],
     rate_limited: ['Слишком много попыток. Подождите минуту и попробуйте снова.', 'Too many attempts. Wait a minute and try again.'],
     invalid_file: ['Не удалось прочитать файл. Выберите PDF, JPG, PNG или WEBP; для аудио — MP3, M4A, WAV, OGG, WEBM или AAC.', 'Could not read the file. Use PDF, JPG, PNG or WEBP; for audio use MP3, M4A, WAV, OGG, WEBM or AAC.'],
     invalid_metadata: ['Проверьте название и поздравление.', 'Check the title and greeting.'],
@@ -87,18 +93,29 @@ export async function checkSharing() {
 
 export async function saveGift(gift) {
   if (!publicSharing) {
+    if (gift.video) throw fail('unavailable');
     await window.MagixDB.put(gift);
     return { id: gift.id, local: true };
   }
   // The config probe is advisory. Let the upload report its own availability.
   if (!gift.file?.blob?.size) throw fail('certificate_required');
-  const attachments = [gift.file, gift.audio].filter(Boolean);
-  if (attachments.some(item => !item.blob?.size || item.blob.size > MAX_FILE) ||
-      attachments.reduce((size, item) => size + item.blob.size, 0) > MAX_TOTAL) throw fail('too_large');
+  const {file, audio, video} = gift;
+  const parts = video ? [['file', file], ['video', video]] : [['file', file], ['audio', audio]];
+  if (video && !video.blob?.size) throw fail('invalid_video');
+  const extraBytes = video?.blob?.size || audio?.blob?.size || 0;
+  if (file.blob.size > MAX_FILE || extraBytes > (video ? MAX_VIDEO : MAX_FILE) ||
+      file.blob.size + extraBytes > (video ? MAX_APPROVED_TOTAL : MAX_TOTAL)) {
+    throw fail(video ? 'approved_too_large' : 'too_large');
+  }
+  if (!video && audio && !audio.blob?.size) throw fail('invalid_file');
   const { title, amount, message, design, lang, theme } = gift;
   const body = new FormData();
   body.set('metadata', JSON.stringify({ title, amount, message, design, lang, theme }));
-  for (const [key, item] of [['file', gift.file], ['audio', gift.audio]]) {
+  if (video) {
+    if (!publicationKeys.has(video.blob)) publicationKeys.set(video.blob, crypto.randomUUID());
+    body.set('publicationKey', publicationKeys.get(video.blob));
+  }
+  for (const [key, item] of parts) {
     if (item) {
       let blob = item.blob;
       if (key === 'audio' && (!blob.type || blob.type === 'application/octet-stream')) {
@@ -115,11 +132,13 @@ export async function saveGift(gift) {
     }, async response => {
       if (!response.ok) {
         const payload = await response.json().catch(() => ({}));
+        if (video && response.status === 413) throw fail('approved_too_large');
+        if (video && payload?.error === 'approval_expired') publicationKeys.delete(video.blob);
         throw fail(payload?.error);
       }
       return response.json().catch(() => { throw fail('invalid_response'); });
-    }, 120000);
-    if (!remoteId.test(saved?.id) || !Number.isFinite(saved.expiresAt)) throw fail('invalid_response');
+    }, video ? 300000 : 120000);
+    if (!remoteId.test(saved?.id) || !Number.isFinite(saved.expiresAt) || (video && saved.videoReady !== true)) throw fail('invalid_response');
     return { id: saved.id, local: false, expiresAt: saved.expiresAt };
   } catch (error) {
     if (error?.userMessage) throw error;
@@ -136,7 +155,7 @@ async function loadPhase(stage, work) {
   }
 }
 
-export async function loadGift(id, {deferAudio = false, signal, onProgress, onMetadata} = {}) {
+export async function loadGift(id, {deferAudio = false, metadataOnly = false, signal, onProgress, onMetadata} = {}) {
   if (!id) return null;
   if (localId.test(id)) {
     const gift = await window.MagixDB.get(id);
@@ -156,8 +175,11 @@ export async function loadGift(id, {deferAudio = false, signal, onProgress, onMe
   if (!gift) return null;
   if (gift.id !== id) throw new Error('Invalid gift response');
   // These URLs are constructed locally; metadata cannot redirect downloads.
-  if (gift.audio) gift.audio.url = endpoint('/api/gifts/' + id + '/audio');
+  for (const key of ['file', 'audio', 'video']) {
+    if (gift[key]) gift[key].url = endpoint('/api/gifts/' + id + '/' + key);
+  }
   onMetadata?.(gift);
+  if (gift.video || metadataOnly) return gift;
   onProgress?.('certificate');
   await Promise.all(['file', 'audio'].map(async key => {
     if (!gift[key] || (key === 'audio' && deferAudio)) return;

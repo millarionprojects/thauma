@@ -9,6 +9,8 @@ const ROOT = 'https://thauma.test';
 const MIB = 1024 * 1024;
 const PDF = new Blob(['%PDF-1.4\ncertificate'], { type: 'application/pdf' });
 const WAV = new Blob(['RIFF0000WAVEvoice greeting'], { type: 'audio/wav' });
+const MP4 = new Blob([new Uint8Array([0,0,0,20]), 'ftypisom0000mp42', 'synthetic video bytes'], { type: 'video/mp4' });
+const WEBM = new Blob([new Uint8Array([26,69,223,163]), 'synthetic WebM bytes'], { type: 'video/webm' });
 const META = { title: 'Для тебя', amount: '5 000 ₽', message: 'С днём рождения!', design: 'envelope-copper', lang: 'ru', theme: 'dark' };
 const clientSource = await readFile(new URL('../../assets/gift-api.js', import.meta.url), 'utf8');
 
@@ -18,12 +20,16 @@ class Bucket {
   async put(key, body, options) {
     if (key.endsWith(this.failKey || '\u0000')) throw new Error('Storage failed');
     const bytes = new Uint8Array(await new Response(body).arrayBuffer());
+    if (options?.onlyIf?.get('If-None-Match') === '*' && this.data.has(key)) return null;
     this.data.set(key, { bytes, options });
+    return {size:bytes.length};
   }
-  async get(key) {
+  async get(key, options) {
     const item = this.data.get(key);
     if (!item) return null;
-    return { body: item.bytes.slice(), json: async () => JSON.parse(new TextDecoder().decode(item.bytes)) };
+    const range = options?.range;
+    const body = range ? item.bytes.slice(range.offset, range.offset + range.length) : item.bytes.slice();
+    return { body, json: async () => JSON.parse(new TextDecoder().decode(item.bytes)) };
   }
   async delete(keys) { for (const key of [].concat(keys)) this.data.delete(key); }
 }
@@ -86,6 +92,85 @@ test('certificate-only gifts work and random links are unique', async () => {
   assert.equal((await get(env, '/api/gifts/' + first.id + '/audio')).status, 404);
 });
 
+test('approved gifts deliver the exact video and certificate without an extra audio file or eager attachment requests', async () => {
+  for (const blob of [MP4, WEBM]) {
+    const env = environment(), sent = gift();
+    sent.video = {name:'my video.' + blob.type.split('/')[1], type:blob.type, blob};
+    const saved = await client(env).saveGift(sent);
+    const path = '/api/gifts/' + saved.id;
+    const requests = [];
+    const loaded = await client(env, {fetcher: (url, init) => {
+      requests.push(new URL(url).pathname);
+      return worker.fetch(new Request(url, {...init, headers:{Origin:ORIGIN}}), env);
+    }}).loadGift(saved.id);
+    assert.deepEqual(requests, [path]);
+    assert.equal(loaded.file.url, ROOT + path + '/file');
+    assert.equal(loaded.video.url, ROOT + path + '/video');
+    assert.equal(loaded.video.type, blob.type);
+    assert.equal(loaded.audio, null);
+    assert.equal((await get(env, path + '/audio')).status, 404);
+    assert.deepEqual(await (await get(env, path + '/file')).arrayBuffer(), await PDF.arrayBuffer());
+    const video = await get(env, path + '/video');
+    assert.match(video.headers.get('Content-Disposition'), /^inline/);
+    assert.deepEqual(await video.arrayBuffer(), await blob.arrayBuffer());
+    assert.match((await get(env, path + '/video?download=1')).headers.get('Content-Disposition'), /^attachment/);
+    const config = await (await get(env, '/api/config')).json();
+    assert.equal(config.videoSharing, true);
+    assert.equal(config.maxVideoBytes, 40 * MIB);
+  }
+});
+
+test('getting or seeking a video returns byte-correct headers, suffixes and unsatisfiable ranges', async () => {
+  const env = environment(), data = form({audio:null});
+  data.set('video', MP4, 'test.mp4');
+  const {id, videoReady} = await (await post(env, data)).json();
+  assert.equal(videoReady, true);
+  const path = '/api/gifts/' + id + '/video', size = MP4.size;
+  const head = await get(env, path, 'HEAD');
+  assert.equal(head.status, 200);
+  assert.equal(head.headers.get('Accept-Ranges'), 'bytes');
+  assert.equal(head.headers.get('Content-Length'), String(size));
+  assert.equal(await head.text(), '');
+  const seek = range => worker.fetch(new Request(ROOT + path, {headers:{Range:range, Origin:ORIGIN}}), env);
+  for (const [range, start, end] of [['0-1',0,1], ['8-',8,size-1], ['-7',size-7,size-1], ['1-999',1,size-1]]) {
+    const part = await seek('bytes=' + range);
+    assert.equal(part.status, 206);
+    assert.equal(part.headers.get('Content-Range'), `bytes ${start}-${end}/${size}`);
+    assert.equal(part.headers.get('Content-Length'), String(end-start+1));
+    assert.deepEqual(await part.arrayBuffer(), await MP4.slice(start, end+1).arrayBuffer());
+  }
+  const outside = await seek('bytes=' + size + '-');
+  assert.equal(outside.status, 416);
+  assert.equal(outside.headers.get('Content-Range'), 'bytes */' + size);
+  const meta = 'gifts/' + id + '/gift.json', record = await (await env.GIFTS.get(meta)).json();
+  await env.GIFTS.put(meta, JSON.stringify({...record, expiresAt:0}));
+  assert.equal((await seek('bytes=0-1')).status, 410);
+});
+
+test('retrying the same approval, even concurrently, publishes one link and leaves one set of files', async () => {
+  const env = environment(), sent = gift(), sender = client(env);
+  sent.video = {name:'ok.mp4', type:MP4.type, blob:MP4};
+  const [first, second] = await Promise.all([sender.saveGift(sent), sender.saveGift(sent)]);
+  assert.deepEqual(first, second);
+  assert.deepEqual(await sender.saveGift(sent), first);
+  assert.equal(env.GIFTS.data.size, 4);
+  const different = {...sent, video:{...sent.video, blob:MP4.slice(0, MP4.size, MP4.type)}};
+  assert.notEqual((await sender.saveGift(different)).id, first.id);
+});
+
+test('approved delivery rejects a bad render, partial save and a stale service without a video acknowledgement', async () => {
+  const env = environment(), data = form({audio:null});
+  data.set('video', new Blob(['not a movie'], {type:'video/mp4'}), 'bad.mp4');
+  assert.equal((await (await post(env, data)).json()).error, 'invalid_video');
+  data.set('video', MP4, 'ok.mp4');
+  env.GIFTS.failKey = 'video';
+  assert.equal((await post(env, data)).status, 503);
+  assert.equal(env.GIFTS.data.size, 0);
+  const sent = {...gift(), video:{name:'ok.mp4', type:MP4.type, blob:MP4}};
+  const old = client(env, {fetcher: async () => Response.json({id:'c'.repeat(64), expiresAt:Date.now()+10000})});
+  await assert.rejects(old.saveGift(sent), error => error.code === 'invalid_response');
+});
+
 test('download headers, HEAD, CORS and preflight', async () => {
   const env = environment(), saved = await (await post(env)).json();
   const path = '/api/gifts/' + saved.id + '/file';
@@ -141,7 +226,7 @@ test('per-file and combined limits reject uploads before storing', async () => {
 test('streamed requests cannot bypass the size limit by omitting Content-Length', async () => {
   const env = environment();
   const body = new ReadableStream({
-    start(controller) { controller.enqueue(new Uint8Array(30 * MIB + 65537)); controller.close(); }
+    start(controller) { controller.enqueue(new Uint8Array(50 * MIB + 65537)); controller.close(); }
   });
   const request = new Request(ROOT + '/api/gifts', {
     method: 'POST', body, duplex: 'half',
