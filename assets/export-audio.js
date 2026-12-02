@@ -16,15 +16,16 @@ export function mountAudioExport(gift,clearPrepared){
 // Keep a guaranteed visual tail after the opening. The previous 1.5 s tail could
 // finish before the polished envelope handoff completed on iPhone.
 export function recordingLength(animationSeconds,audioSeconds=0){return Math.max(animationSeconds+3.25,audioSeconds+1.0);}
-export async function prepareSoundtrack(blob,enabled,signal){
+export async function prepareSoundtrack(blob,enabled,signal,audioContext){
  if(!enabled||!blob)return null;
  const Context=window.AudioContext||window.webkitAudioContext;
  if(!Context)throw Error('Audio export unavailable');
- const context=new Context();let source,destination,closed=false;
+ const context=audioContext||new Context();let source,destination,closed=false;
  async function close(){if(closed)return;closed=true;try{source?.stop();}catch{}source?.disconnect();destination?.stream.getTracks().forEach(track=>track.stop());if(context.state!=='closed')await context.close();}
  const abort=()=>{close().catch(()=>{});};signal?.addEventListener('abort',abort,{once:true});
  try{
-  await context.resume();
+  if(signal?.aborted)throw new DOMException('Aborted','AbortError');
+  if(context.state!=='running')await context.resume();
   const bytes=await blob.arrayBuffer();if(signal?.aborted)throw Error('Aborted');
   const buffer=await context.decodeAudioData(bytes);if(signal?.aborted)throw Error('Aborted');
   if(!Number.isFinite(buffer.duration)||buffer.duration<=0)throw Error('Empty audio');

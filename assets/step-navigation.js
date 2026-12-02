@@ -10,7 +10,7 @@ function moveTo(target, block = 'start') {
 
 function showGiftLink() {
   const copyLink = document.getElementById('copyLink');
-  if (copyLink) {
+  if (copyLink && !copyLink.closest('[hidden]')) {
     moveTo(copyLink, 'center');
     return;
   }
@@ -18,8 +18,8 @@ function showGiftLink() {
   moveTo(document.getElementById('createStart'));
   const toast = document.getElementById('toast');
   toast.textContent = document.documentElement.lang === 'en'
-    ? 'Create your gift to get its link.'
-    : 'Создайте подарок, чтобы получить ссылку.';
+    ? 'Prepare and approve the video to get its link.'
+    : 'Подготовьте и утвердите видео, чтобы получить ссылку.';
   toast.classList.add('show');
   clearTimeout(window.__toast);
   window.__toast = setTimeout(() => toast.classList.remove('show'), 4500);

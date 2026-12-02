@@ -1,4 +1,4 @@
-import * as base from './export-audio.js?base=certificate-flight1';
+import * as base from './export-audio.js?base=approved-video1';
 
 (function installExportAudioQuality(){
   const Native=window.MediaRecorder;

@@ -2,12 +2,42 @@
 <html lang="ru" data-theme="light"><head><meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex, nofollow, noarchive"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#e5f4ff"><title>Thauma — открыть подарок</title>
   <script type="importmap">{"imports":{"./assets/scene-engine-DthTCrw0.js":"./assets/scene-engine-preview.js?v=certificate-flight1","./assets/envelope-art-continuous.js":"./assets/envelope-art-preview.js?v=certificate-flight1","./assets/envelope-art-preview.js":"./assets/envelope-art-preview.js?v=certificate-flight1","./assets/envelope-scenes-continuous.js":"./assets/envelope-scenes-preview.js?v=certificate-flight1","./assets/export-audio.js":"./assets/export-audio-preview.js?v=certificate-flight1"}}</script>
-  <script defer src="./assets/open-bootstrap.js?v=certificate-flight1"></script>
-  <link rel="modulepreload" crossorigin href="./assets/experience-CsT7v0Lg.js?v=certificate-flight1">
-  <link rel="stylesheet" crossorigin href="./assets/experience-C9sx0h_T.css">
-  <link rel="stylesheet" crossorigin href="./assets/open-gj45uJF8.css">
-<link rel="stylesheet" href="./assets/polish-review.css?v=certificate-flight1"><link rel="stylesheet" href="./assets/sharing-preview.css?v=20261002-loading1"><link rel="stylesheet" href="./assets/sky-burgundy.css?v=1"></head>
-<body><main id="giftStage" class="gift-stage" data-state="loading">
+  <style>html:not([data-approved-video]) #approvedGift,html[data-approved-video] #giftStage{display:none!important}</style>
+  <template id="interactiveAssets">
+    <link rel="modulepreload" crossorigin href="./assets/experience-CsT7v0Lg.js?v=certificate-flight1">
+    <link rel="stylesheet" crossorigin href="./assets/experience-C9sx0h_T.css">
+    <link rel="stylesheet" crossorigin href="./assets/open-gj45uJF8.css">
+    <link rel="stylesheet" href="./assets/polish-review.css?v=export-progress1">
+    <link rel="stylesheet" href="./assets/sharing-preview.css?v=20261002-loading1">
+  </template>
+  <template id="approvedAssets"><link rel="stylesheet" href="./assets/approved-player.css?v=approved-video1"></template>
+  <script>
+    const approvedVideoLink = new URLSearchParams(location.search).get('video') === '1';
+    document.documentElement.toggleAttribute('data-approved-video', approvedVideoLink);
+    document.head.append(document.getElementById(approvedVideoLink ? 'approvedAssets' : 'interactiveAssets').content.cloneNode(true));
+  </script>
+  <link rel="stylesheet" href="./assets/sky-burgundy.css?v=1">
+  <script defer src="./assets/open-bootstrap.js?v=approved-video1"></script>
+</head>
+<body>
+<main id="approvedGift" class="approved-gift">
+  <a class="approved-brand" href="index.html"><svg viewBox="0 0 88 96" aria-hidden="true"><use href="#thauma-mark"/></svg>Thauma</a>
+  <section class="approved-card" aria-labelledby="approvedHeading">
+    <div id="approvedCover" class="approved-cover">
+      <svg class="approved-seal" viewBox="0 0 88 96" aria-hidden="true"><use href="#thauma-mark"/></svg>
+      <h1 id="approvedHeading">Для вас подарок</h1>
+    </div>
+    <video id="approvedVideo" playsinline controls preload="metadata" aria-labelledby="approvedHeading" hidden></video>
+    <div class="approved-actions">
+      <button id="approvedOpen" type="button" disabled>Открыть подарок</button>
+      <p id="approvedStatus" role="status">Загружаем подарок…</p>
+      <a id="approvedCertificate" download hidden>Скачать сертификат</a>
+      <a id="approvedDownload" download hidden>Скачать видео</a>
+    </div>
+  </section>
+</main>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><path id="thauma-mark" d="M7 29C14 9 27 12 38 15C53 19 67 20 80 8C78 23 69 31 53 27L31 24C20 21 13 23 7 29ZM47 24L60 25C51 37 42 57 45 69C47 78 57 75 65 67C61 86 41 93 32 80C23 66 35 39 47 24Z"/></defs></svg>
+<main id="giftStage" class="gift-stage" data-state="loading">
 <header><a href="index.html" class="open-brand"><svg class="tau-mark" viewBox="0 0 88 96" aria-hidden="true" focusable="false"><path fill="currentColor" d="M7 29C14 9 27 12 38 15C53 19 67 20 80 8C78 23 69 31 53 27L31 24C20 21 13 23 7 29ZM47 24L60 25C51 37 42 57 45 69C47 78 57 75 65 67C61 86 41 93 32 80C23 66 35 39 47 24Z"/></svg><span>Thauma</span></a><button id="closeButton" aria-label="Закрыть">×</button></header>
 <section id="openingScene" class="opening-scene">
 <div class="opening-copy"><span id="openingEyebrow">Для вас подготовили подарок</span><h1 id="openingTitle">Нажмите,<br>чтобы открыть</h1></div>
@@ -20,7 +50,18 @@
 <div id="certificatePreview" class="certificate-preview"></div>
 <div id="giftAudioPanel" class="gift-audio" hidden><span data-i18n="listen">Послушать поздравление</span><audio id="giftAudio" controls preload="none"></audio><p id="giftAudioStatus" role="status"></p><button id="retryGiftAudio" class="action secondary" type="button" hidden>Загрузить аудио ещё раз</button></div>
 <div class="export-options"><label><input id="soundVideo" type="checkbox" disabled><span id="soundVideoLabel">Добавить голос или музыку</span></label><p id="soundVideoHint"></p><label><input id="personalVideo" type="checkbox" checked><span data-i18n="personalVideo">Включить настоящий сертификат и личный текст</span></label><p id="privacyHint"></p></div>
-<div class="reveal-actions"><a id="downloadCertificate" class="action primary" download>Скачать сертификат</a><button id="downloadVideo" class="action secondary">Подготовить видео</button><button id="saveVideo" class="action secondary" hidden>Сохранить / поделиться</button><a id="downloadVideoFile" class="action secondary" download hidden>Скачать видео</a><button id="replayButton" class="action text">Повторить открытие</button></div>
+<div class="reveal-actions">
+  <a id="downloadCertificate" class="action primary" download>Скачать сертификат</a>
+  <button id="downloadVideo" class="action secondary">Подготовить видео</button>
+  <div id="exportProgress" class="export-progress" hidden>
+    <label id="exportProgressLabel" for="exportProgressBar">Готовим видео…</label>
+    <strong id="exportProgressValue" aria-hidden="true">0%</strong>
+    <progress id="exportProgressBar" max="100" value="0"></progress>
+  </div>
+  <button id="saveVideo" class="action secondary" hidden>Сохранить / поделиться</button>
+  <a id="downloadVideoFile" class="action secondary" download hidden>Скачать видео</a>
+  <button id="replayButton" class="action text">Повторить открытие</button>
+</div>
 <canvas id="videoCanvas" class="video-preview" style="display:block;width:min(100%,253px);height:auto;max-height:none;margin:16px auto 0" width="720" height="1280" hidden aria-label="Подготовка видео"></canvas>
 <video id="exportPreview" class="video-preview" controls playsinline preload="metadata" hidden></video><p id="saveHelp" class="save-help" hidden></p>
 <div id="revealStatus" class="reveal-status" role="status" aria-live="polite"></div>

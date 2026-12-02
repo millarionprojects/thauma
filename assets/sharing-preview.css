@@ -20,3 +20,26 @@
 .gift-send-feedback [hidden] { display: none; }
 .gift-send-feedback p { margin: 0; font-size: 14px; line-height: 1.5; }
 .gift-send-feedback .button { justify-self: start; max-width: 100%; text-align: center; }
+.result-panel [hidden] { display: none !important; }
+.sender-review {
+  display: grid;
+  justify-items: stretch;
+  align-content: start;
+  gap: 12px;
+  scroll-margin-block-start: calc(var(--thauma-header-height, 76px) + 12px);
+}
+.sender-review video {
+  display: block;
+  width: min(100%, 320px);
+  max-height: 55svh;
+  margin-inline: auto;
+  aspect-ratio: 9 / 16;
+  border-radius: 14px;
+  background: var(--thauma-sky);
+}
+.sender-review .share-url { display: block; }
+.sender-review p { margin: 0; max-width: none; }
+.sender-review p:empty { display: none; }
+#senderProgress { display: grid; grid-template-columns: 1fr auto; gap: .4rem; }
+#senderProgress strong { font-variant-numeric: tabular-nums; color: var(--thauma-accent); }
+#senderProgress progress { width: 100%; grid-column: 1 / -1; accent-color: var(--thauma-accent); }

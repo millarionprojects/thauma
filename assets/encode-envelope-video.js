@@ -44,6 +44,7 @@ export async function encodeEnvelopeVideo({ canvas, painter, duration, audio, si
     check();
     video.configure(videoSupport.config);
     const frames = Math.ceil(duration * FPS);
+    const videoShare = audioConfig ? 85 : 98;
     for (let index = 0; index < frames; index++) {
       check();
       const timestamp = Math.round(index * 1e6 / FPS);
@@ -52,7 +53,7 @@ export async function encodeEnvelopeVideo({ canvas, painter, duration, audio, si
       try { video.encode(frame, { keyFrame: index % (2 * FPS) === 0 }); }
       finally { frame.close(); }
       if (video.encodeQueueSize >= 8) await video.flush();
-      onProgress(Math.floor(85 * (index + 1) / frames));
+      onProgress(Math.floor(videoShare * (index + 1) / frames));
     }
     await video.flush();
     if (audioConfig) {
@@ -71,7 +72,7 @@ export async function encodeEnvelopeVideo({ canvas, painter, duration, audio, si
           numberOfChannels: channels.length, timestamp: Math.round(first * 1e6 / audio.sampleRate), data });
         try { sound.encode(block); } finally { block.close(); }
         if (sound.encodeQueueSize >= 16) await sound.flush();
-        onProgress(85 + Math.floor(14 * (first + length) / audio.length));
+        onProgress(videoShare + Math.floor((98 - videoShare) * (first + length) / audio.length));
       }
       await sound.flush();
     }

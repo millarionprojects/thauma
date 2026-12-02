@@ -1,79 +1,13 @@
 import {withDeadline} from './loading-deadline.js?v=20261002-loading1';
-import {loadGiftAudio} from './gift-api.js?v=certificate-flight1';
+import {loadGift, loadGiftAudio} from './gift-api.js?v=approved-video1';
 import {mountLocalGiftSharing,isLocalGiftId} from './local-gift-sharing.js?v=certificate-flight1';
-import { createGiftScene } from "./envelope-scenes-continuous.js";
-import { isEnvelope, prepareEnvelope } from './envelope-art-preview.js';
-import { mountAudioExport, prepareSoundtrack, recordingLength } from "./export-audio.js";
-import { _ as z, t as o, s as G, b as W, l as q, r as ie, g as oe } from "./copy-review.js?v=certificate-flight1";
-import { designSeconds as Y, giftDesigns as designs } from './gift-designs.js';
-import { beginCertificateTransition, drawExportPresentation, prepareEnvelopeFlight, PRESENTATION_SECONDS } from './certificate-presentation.js?v=certificate-flight1';
-import { verifyVideo, waitForMedia } from './export-integrity.js?v=certificate-flight1';
-import { normalizeMp4Timeline } from './mp4-integrity.js?v=certificate-flight1';
-import { createExportPainter } from './export-render.js?v=20260921-video2';
-import { shareVideoFile, saveMessage } from './export-save.js?v=20260922-rawstable2';
-
-let engine;
-function loadSceneEngine() {
-  engine ??= import('./scene-engine-DthTCrw0.js').catch(error => {
-    engine = undefined;
-    throw error;
-  });
-  return engine;
-}
-function warmScene(design) {
-  (isEnvelope(design) ? prepareEnvelope(design) : loadSceneEngine()).catch(() => {});
-}
-async function makeScene(canvas, options) {
-  const envelope = isEnvelope(options.design);
-  const OriginalScene = envelope ? null : (await loadSceneEngine()).G;
-  return createGiftScene(canvas, { ...options, transparent: envelope }, OriginalScene);
-}
-
-async function de(t, signal) {
-  if (!(t != null && t.blob)) return null;
-  if (t.type === "application/pdf") {
-    const [{ getDocument: n, GlobalWorkerOptions: d }, { default: l }] = await Promise.all([z(async () => {
-      const { getDocument: u, GlobalWorkerOptions: r } = await import("./pdf-DCt7qnim.js");
-      return { getDocument: u, GlobalWorkerOptions: r };
-    }, [], import.meta.url), z(async () => {
-      const { default: u } = await import("./pdf.worker.min-B8x2eVDF.js");
-      return { default: u };
-    }, [], import.meta.url)]);
-    if (signal?.aborted) throw new Error("Preview cancelled");
-    d.workerSrc = l;
-    const c = n({ data: new Uint8Array(await t.blob.arrayBuffer()), isEvalSupported: false });
-    c.onPassword = () => c.destroy();
-    const cancel = () => { c.destroy().catch(() => {}); };
-    signal?.addEventListener("abort", cancel, {once:true});
-    try {
-      const u = await c.promise, r = await u.getPage(1), f = r.getViewport({ scale: 1 }), E = r.getViewport({ scale: Math.min(2, 1600 / Math.max(f.width, f.height)) }), w = document.createElement("canvas");
-      return w.width = Math.ceil(E.width), w.height = Math.ceil(E.height), await r.render({ canvasContext: w.getContext("2d"), viewport: E }).promise, w;
-    } finally {
-      signal?.removeEventListener("abort", cancel);
-      await c.destroy();
-    }
-  }
-  const i = URL.createObjectURL(t.blob);
-  try {
-    const n = new Image();
-    await new Promise((resolve, reject) => {
-      const cleanup = () => {
-        n.onload = null; n.onerror = null;
-        signal?.removeEventListener('abort', cancel);
-      };
-      const cancel = () => { cleanup(); n.src = ''; reject(new Error('Preview cancelled')); };
-      n.onload = () => { cleanup(); resolve(); };
-      n.onerror = () => { cleanup(); reject(new Error('Image preview unavailable')); };
-      if (signal?.aborted) { cancel(); return; }
-      signal?.addEventListener('abort', cancel, {once:true});
-      n.src = i;
-    });
-    const d = document.createElement("canvas"), l = Math.min(1, 1600 / Math.max(n.naturalWidth, n.naturalHeight));
-    return d.width = Math.max(1, Math.round(n.naturalWidth * l)), d.height = Math.max(1, Math.round(n.naturalHeight * l)), d.getContext("2d").drawImage(n, 0, 0, d.width, d.height), d;
-  } finally {
-    URL.revokeObjectURL(i);
-  }
-}
+import {isEnvelope} from './envelope-art-preview.js?v=certificate-flight1';
+import {mountAudioExport} from './export-audio-preview.js?v=approved-video1';
+import {t as o, b as W, l as q, r as ie} from './copy-review.js?v=certificate-flight1';
+import {designSeconds as Y, giftDesigns as designs} from './gift-designs.js';
+import {beginCertificateTransition, prepareEnvelopeFlight} from './certificate-presentation.js?v=certificate-flight1';
+import {warmScene, makeScene, decodeCertificate} from './gift-scene.js?v=approved-video1';
+import {shareVideoFile, saveMessage} from './export-save.js?v=20260922-rawstable2';
 function se(t, i = false) {
   return i ? { ...t } : { design: t.design, theme: t.theme, lang: t.lang, title: t.lang === "en" ? "A gift for you" : "\u041F\u043E\u0434\u0430\u0440\u043E\u043A \u0434\u043B\u044F \u0432\u0430\u0441", amount: "", message: t.lang === "en" ? "A moment to remember." : "\u041C\u043E\u043C\u0435\u043D\u0442, \u043A\u043E\u0442\u043E\u0440\u044B\u0439 \u0445\u043E\u0447\u0435\u0442\u0441\u044F \u0441\u043E\u0445\u0440\u0430\u043D\u0438\u0442\u044C." };
 }
@@ -113,25 +47,31 @@ async function ue() {
       a = { title: o("defaultTitle"), amount: "", message: o("defaultMessage"), design, lang: q, theme: b.get("theme") || ie("magix-theme", "light"), file: null };
       warmScene(design);
     } else {
-      a = await oe(b.get("id"), {
+      a = await loadGift(b.get("id"), {
         deferAudio: true, signal: loadingAbort.signal, onProgress: loadingStatus,
         onMetadata: gift => {
           if (gift.lang) W(gift.lang, false);
-          warmScene(gift.design);
+          if (!gift.video) warmScene(gift.design);
         },
       });
+    }
+    if (a?.video?.url && b.get('video') !== '1') {
+      const player = new URL(location.href);
+      player.searchParams.set('video', '1');
+      location.replace(player.href);
+      return;
     }
     if (!a) {
       Q();
       return;
     }
-    designs.includes(a.design) || (a.design = "classic"), a.lang && W(a.lang, false), a.lang = q, a.theme = a.theme === "dark" ? "dark" : "light", document.documentElement.dataset.theme = a.theme, ce(), mountLocalGiftSharing(a, g), g.dataset.design = a.design, e("sceneName").hidden = true, e("giftMessage").textContent = a.message || o("defaultMessage"), document.title = q === "en" ? "Thauma \u2014 a gift for you" : "Thauma \u2014 \u043F\u043E\u0434\u0430\u0440\u043E\u043A \u0434\u043B\u044F \u0432\u0430\u0441", fe(), pe();
+    designs.includes(a.design) || (a.design = "classic"), a.lang && W(a.lang, false), a.lang = q, a.theme = a.theme === "dark" ? "dark" : "light", document.documentElement.dataset.theme = a.theme, ce(), (b.get('preview') !== '1' && mountLocalGiftSharing(a, g)), g.dataset.design = a.design, e("sceneName").hidden = true, e("giftMessage").textContent = a.message || o("defaultMessage"), document.title = q === "en" ? "Thauma \u2014 a gift for you" : "Thauma \u2014 \u043F\u043E\u0434\u0430\u0440\u043E\u043A \u0434\u043B\u044F \u0432\u0430\u0441", fe(), pe();
     const sky = getComputedStyle(document.documentElement).getPropertyValue('--thauma-sky').trim();
     if (sky) document.querySelector('meta[name="theme-color"]').content = sky;
     try {
       loadingStatus('preview');
       const previewAbort = new AbortController();
-      a.certificateImage = await withDeadline(de(a.file, previewAbort.signal), 10000, {onTimeout:() => previewAbort.abort()});
+      a.certificateImage = await withDeadline(decodeCertificate(a.file, previewAbort.signal), 10000, {onTimeout:() => previewAbort.abort()});
       if (a.certificateImage) {
         if (a.file?.type === 'application/pdf') a.certificateImage.dataset.pdfFirstPage = '1';
         a.certificateImage.dataset.certificatePreview = '1';
@@ -361,7 +301,23 @@ function ge() {
   e("openButton").focus({ preventScroll: true });
   window.scrollTo({top: 0, behavior: 'instant'});
 }
+const exportProgress = e('exportProgress');
+const exportProgressBar = e('exportProgressBar');
+const exportProgressValue = e('exportProgressValue');
+function updateExportProgress(percent, label) {
+  if (label) {
+    e('exportProgressLabel').textContent = label;
+    exportProgress.hidden = false;
+  }
+  if (percent !== exportProgressBar.value) {
+    exportProgressBar.value = percent;
+    exportProgressValue.textContent = percent + '%';
+  }
+}
 function O() {
+  exportProgress.hidden = true;
+  updateExportProgress(0);
+  m('');
   delete e('revealStatus').dataset.exportError;
   y = null, L && URL.revokeObjectURL(L), L = null, e("exportPreview").pause(), e("exportPreview").removeAttribute("src"), e("exportPreview").load(), e("exportPreview").hidden = true, e("saveVideo").hidden = true, e("saveHelp").hidden = true;
   e('downloadVideoFile').hidden=true;e('downloadVideoFile').removeAttribute('href');
@@ -369,222 +325,70 @@ function O() {
 e("personalVideo").onchange = () => {
   O(), e("privacyHint").textContent = o(e("personalVideo").checked ? "personalWarning" : "privacyHint"), e("privacyHint").classList.toggle("warning", e("personalVideo").checked), m("");
 };
-function Z(t, i, n, d, l) {
-  const c = [];
-  let u = "";
-  for (const r of String(i).split(/\s+/)) {
-    const f = u ? u + " " + r : r;
-    t.measureText(f).width > 620 && u ? (c.push(u), u = r) : u = f;
-  }
-  u && c.push(u), c.slice(0, l).forEach((r, f) => t.fillText(r, 360, n + f * d, 620));
-}
 async function he() {
   if (T || g.dataset.renderError) return;
-  if (!HTMLCanvasElement.prototype.captureStream || !window.MediaRecorder) {
-    m(o("recordUnsupported"));
+  if (!window.VideoEncoder && (!HTMLCanvasElement.prototype.captureStream || !window.MediaRecorder)) {
+    m(o('recordUnsupported'));
     return;
   }
-  O(), T = true, g.classList.add("recording"), e("downloadVideo").disabled = true, e("downloadVideo").textContent = o("recording"), e("personalVideo").disabled = true, e("giftAudio").pause(), m("");
-  let t = null, i = null, n = null, d = null, soundtrack = null, painter = null, phase='audio';
+  O();
+  T = true;
+  g.classList.add('recording');
+  const button = e('downloadVideo'), sound = e('soundVideo'), personal = e('personalVideo');
+  const preview = e('exportPreview'), download = e('downloadVideoFile'), canvas = e('videoCanvas');
+  button.disabled = sound.disabled = personal.disabled = true;
+  e('giftAudio').pause();
+  updateExportProgress(0, q === 'en' ? 'Preparing video…' : 'Готовим видео…');
+  exportProgress.scrollIntoView({block:'nearest', behavior:'instant'});
+  const withSound = sound.checked && !!a.audio;
+  let phase = 'audio', audioContext;
   x = new AbortController();
-  e("soundVideo").disabled = true;
   try {
-    if (e("soundVideo").checked && a.audio && !a.audio.blob) await loadGiftAudio(a, x.signal);
-    soundtrack = await prepareSoundtrack(a.audio?.blob, e("soundVideo").checked, x.signal);
-    const audioSeconds=soundtrack?.duration||0;
-    phase='scene';
-    if (x.signal.aborted) throw Error("Aborted");
-    const colors = getComputedStyle(document.documentElement);
-    const background = colors.getPropertyValue('--thauma-sky').trim();
-    const ink = colors.getPropertyValue('--text').trim();
-    const mark = new Path2D(document.querySelector('.open-brand path').getAttribute('d'));
-    let E = function(p, elapsed = 0) {
-      t.render(p, p * Y[a.design]);
-      r.fillStyle = background || (f ? '#0b191b' : '#e8f3ef'); r.fillRect(0, 0, 720, 1280);
-      drawExportPresentation(r, t, {left:0, top:155, width:720, height:800}, (elapsed-Y[a.design])/PRESENTATION_SECONDS);
-      r.textAlign = 'center'; r.fillStyle = ink || (f ? '#eef9f4' : '#153e36');
-      r.font = '700 32px Arial'; r.fillText('Thauma', 379, 82);
-      r.save(); r.translate(277, 50); r.scale(36 / 88, 36 / 96); r.fill(mark); r.restore();
-      r.font = '28px Arial'; Z(r, l.title || '', 992, 34, 2);
-      r.font = '34px Georgia'; r.fillText(l.amount || '', 360, 1080, 620);
-      r.font = '24px Arial'; Z(r, l.message || '', 1130, 32, 4);
-    };
-    const l = se(a, e("personalVideo").checked), c = document.createElement("canvas");
-    t = await makeScene(c, { design: a.design, theme: a.theme, gift: l });
-    if (x.signal.aborted) throw Error("Aborted");
-    t.renderer.setPixelRatio(1), t.resize(720, 800);
-    const u = e("videoCanvas"), r = u.getContext("2d"), f = a.theme === "dark";
-    u.width = 720; u.height = 1280;
-    // A normal inline preview, with progress on the prepare button. No floating
-    // window covering the controls, and no second encoded video while recording.
-    u.hidden = false;
-    painter = createExportPainter({canvas:u, draw:E, sceneSeconds:Y[a.design], presentationSeconds:t.continuousCertificate ? 0 : PRESENTATION_SECONDS,
-      onStill:()=>{t?.dispose();t=null;c.width=1;c.height=1;}});
-    const totalDuration = recordingLength(Y[a.design], audioSeconds) * 1000;
-    let recordedDuration = totalDuration / 1000, R, N;
-    phase = 'recording';
-    let fixed = null;
-    if (t.continuousCertificate && (!soundtrack || soundtrack.buffer)) {
-      const { encodeEnvelopeVideo } = await import('./encode-envelope-video.js');
-      let lastPercent = -1;
-      fixed = await encodeEnvelopeVideo({canvas:u, painter, duration:recordedDuration, audio:soundtrack?.buffer,
-        signal:x.signal, onProgress:percent => {
-          if (percent === lastPercent) return;
-          lastPercent = percent;
-          e('downloadVideo').textContent = o('recording') + ' ' + percent + '%';
-        }});
+    const Context = window.AudioContext || window.webkitAudioContext;
+    if (withSound && Context) {
+      audioContext = new Context();
+      await audioContext.resume();
     }
-    if (fixed) {
-      R = fixed.type;
-      N = fixed;
-    } else {
-      E(0);
-      const isIOS = /iP(?:hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-      // Hand each freshly painted frame to the recorder instead of relying on an
-      // automatic capture rate, which can skip the start of a slow canvas move.
-      i = u.captureStream(0);
-      let videoTrack = i.getVideoTracks()[0] || null;
-      const manualFrames = !!videoTrack && typeof videoTrack.requestFrame === 'function';
-      if (!manualFrames) {
-        i.getTracks().forEach(track=>track.stop());
-        i = u.captureStream(30);
-        videoTrack = i.getVideoTracks()[0] || null;
-      }
-      if (soundtrack) i.addTrack(soundtrack.track);
-      // H.264 level 3.1 accommodates 720x1280 at 30 fps; level 3.0 does not.
-      const w = (soundtrack ? ["video/mp4;codecs=avc1.42E01F,mp4a.40.2", "video/mp4;codecs=avc1,mp4a.40.2", "video/mp4", "video/webm;codecs=vp8,opus", "video/webm"] : ["video/mp4;codecs=avc1.42E01F", "video/mp4;codecs=avc1", "video/mp4", "video/webm;codecs=vp8", "video/webm"]).find((p) => MediaRecorder.isTypeSupported(p));
-      if (!w) throw Error("No recording format");
-      n = new MediaRecorder(i, { mimeType: w, videoBitsPerSecond: 5e6, ...(soundtrack ? {audioBitsPerSecond:192000} : {}) });
-      const I = [];
-      n.ondataavailable = (p) => {
-        p.data.size && I.push(p.data);
-      };
-      let complete = false;
-      const D = new Promise((p, A) => {
-        n.onstop = () => complete ? p() : A(Error('Recording stopped early'));
-        n.onerror = () => { A(Error('Recording failed')); x?.abort(); };
-      });
-      D.catch(() => {
-      });
-      const started = w.includes('webm') ? null : waitForMedia(n, 'start', x.signal);
-      phase='recording';
-      // Avoid one-second fragments on short MP4 exports. Some recorders publish
-      // discontinuous audio and video timestamps at those boundaries.
-      const captureStarted=performance.now();
-      if (w.includes('mp4') && totalDuration <= 60000) n.start();
-      else n.start(1000);
-      // Keep feeding the stream while the first encoded frame is being prepared.
-      // Waiting for the asynchronous start event can insert a frozen first frame.
-      painter.paint(0);
-      if(manualFrames)videoTrack.requestFrame();
-      soundtrack?.start();
-      const capture = new Promise((p, A) => {
-        let lastPercent = -1;
-        const ne = performance.now(), ae = setTimeout(() => A(Error("Recording timeout")), totalDuration + 15e3), B = (S) => {
-          clearTimeout(ae), S ? A(S) : p();
-        };
-        x.signal.addEventListener("abort", () => B(Error("Recording interrupted")), { once: true });
-        function j(S) {
-          if (!x.signal.aborted) {
-            if (document.hidden || n.state !== 'recording') {
-              B(Error("Recording hidden"));
-              return;
-            }
-            try {
-              const M = S - ne;
-              const painted = painter.paint(M / 1000);
-              if (painted && manualFrames) videoTrack.requestFrame();
-              const percent = Math.min(99, Math.floor(M / totalDuration * 100));
-              if (percent !== lastPercent) {
-                lastPercent = percent;
-                e('downloadVideo').textContent = o('recording') + ' ' + percent + '%';
-              }
-              if (M >= totalDuration) {
-                B();
-                return;
-              }
-              d = requestAnimationFrame(j);
-            } catch (M) {
-              B(M);
-            }
-          }
-        }
-        d = requestAnimationFrame(j);
-      });
-      await Promise.all([started, capture]);
-      // Push one explicit final still and give WebKit a brief turn to hand it to
-      // the encoder before stop(), preventing the last frame from being stranded.
-      if (manualFrames) {
-        videoTrack.requestFrame();
-        await new Promise(resolve=>setTimeout(resolve,isIOS?180:60));
-      }
-      complete = true;
-      phase='finishing';
-      const stopped = waitForMedia(n, 'stop', x.signal);
-      recordedDuration=Math.max(totalDuration/1000,(performance.now()-captureStarted)/1000);
-      n.stop();
-      await stopped;
-      await D;
-      R = n.mimeType || w;
-      N = new Blob(I, { type: R });
-    }
-    if (!N.size) throw Error("Empty recording");
-    // Release the encoder, audio graph and scene surfaces before a decoder is
-    // created to validate the result. Mobile must not keep both pipelines live.
-    i?.getTracks().forEach(track=>track.stop()); i=null;
-    await soundtrack?.close(); soundtrack=null;
-    painter.dispose(); painter=null;
-    t?.dispose(); t=null; c.width=1; c.height=1;
-    u.hidden=true; u.width=1; u.height=1;
-    if (n) { n.ondataavailable=null; n.onstop=null; n.onerror=null; n=null; }
-    phase='checking';
-    m(q === 'en' ? 'Checking the video file…' : 'Проверяем видеофайл…');
-    e('downloadVideo').textContent=q==='en'?'Checking video…':'Проверяем видео…';
-    const videoSeconds=Math.min(totalDuration/1000,Y[a.design]+PRESENTATION_SECONDS);
-    let prepared=N,verified=null;
-    try {
-      prepared=await normalizeMp4Timeline(N,x.signal,{expectedDuration:recordedDuration,videoSeconds});
-      verified=await verifyVideo(prepared,recordedDuration,x.signal,{audioSeconds,videoSeconds});
-    } catch (checkingError) {
-      if(x.signal.aborted||checkingError?.name==='AbortError')throw checkingError;
-      // Offer a completed recording even when browser timing or local decoding
-      // cannot be checked. Preserve the original recording in that case.
-      prepared=N;verified=null;
-      console.warn('Video timing could not be checked',checkingError.code||checkingError.name);
-    }
-    e('exportPreview').dataset.expectedDuration = String(recordedDuration);
-    e('exportPreview').dataset.plannedDuration = String(totalDuration/1000);
-    e('exportPreview').dataset.minimumDuration = String(Math.max(videoSeconds,audioSeconds));
-    e('exportPreview').dataset.actualDuration = verified?String(verified.duration):'';
-    e('exportPreview').dataset.durationVerified = String(!!verified);
-    y = new File([prepared], "thauma-" + a.design + "-opening." + (R.includes("mp4") ? "mp4" : "webm"), { type: R.split(";")[0] }), L = URL.createObjectURL(y), e("exportPreview").src = L, e("exportPreview").hidden = false, e("saveVideo").hidden = false, e("saveHelp").hidden = false, m(o("videoReady") + (R.includes("mp4") ? "" : " " + o("videoNoMp4")));
-    e('downloadVideoFile').href=L;e('downloadVideoFile').download=y.name;e('downloadVideoFile').hidden=false;
-    e('saveHelp').textContent=q==='en'
+    if (withSound && !a.audio.blob) await loadGiftAudio(a, x.signal);
+    const gift = {...se(a,personal.checked),audio:withSound ? a.audio : null};
+    canvas.hidden = false;
+    const {renderGiftVideo} = await import('./render-gift-video.js?v=approved-video1');
+    let timing;
+    y = await renderGiftVideo({gift,canvas,signal:x.signal,audioContext,
+      onProgress:percent => updateExportProgress(percent,percent===99 ? (q==='en' ? 'Checking video…' : 'Проверяем видео…') : undefined),
+      onTiming:result => { timing = result; }});
+    for (const [name,value] of Object.entries(timing)) preview.dataset[name] = String(value ?? '');
+    L = URL.createObjectURL(y);
+    preview.src = download.href = L;
+    download.download = y.name;
+    preview.hidden = download.hidden = e('saveVideo').hidden = e('saveHelp').hidden = false;
+    updateExportProgress(100, q === 'en' ? 'Video ready' : 'Видео готово');
+    e('saveHelp').textContent = q==='en'
       ? 'For Photos, choose Save / share → Save Video if offered. Download video saves the file to Downloads.'
       : 'Для «Фото»: «Сохранить / поделиться» → «Сохранить видео», если этот пункт доступен. «Скачать видео» сохраняет файл в «Загрузки».';
-    const seconds=verified?.duration.toFixed(1).replace('.',q==='en'?'.':',');
+    const seconds=timing.actualDuration?.toFixed(1).replace('.',q==='en'?'.':',');
     const ready=seconds
-      ?(q==='en'?`Video ready: ${seconds} s. Choose how to save it.`:`Видео готово: ${seconds} с. Выберите способ сохранения.`)
-      :(q==='en'?'Video ready. Choose how to save it.':'Видео готово. Выберите способ сохранения.');
-    m(ready+(R.includes('mp4')?'':' '+o('videoNoMp4')));
+      ? (q==='en' ? 'Video ready: '+seconds+' s. Choose how to save it.' : 'Видео готово: '+seconds+' с. Выберите способ сохранения.')
+      : (q==='en' ? 'Video ready. Choose how to save it.' : 'Видео готово. Выберите способ сохранения.');
+    m(ready + (y.type === 'video/mp4' ? '' : ' ' + o('videoNoMp4')));
     e('saveVideo').scrollIntoView({block:'center',behavior:F.matches?'instant':'smooth'});
   } catch (error) {
-    console.warn('Video export failed', error.name, error.code || error.message);
+    phase = error.exportPhase || phase;
+    console.warn('Video export failed',error.name,error.code || error.message);
     O();
-    const incomplete = error.code === 'INCOMPLETE_VIDEO';
-    const stage=q==='en'?{audio:'audio preparation',scene:'animation preparation',recording:'recording',finishing:'finishing the file',checking:'checking the file'}[phase]:{audio:'подготовка звука',scene:'подготовка анимации',recording:'запись',finishing:'завершение файла',checking:'проверка файла'}[phase];
-    const actual=Number.isFinite(error.actualDuration)?error.actualDuration.toFixed(1).replace('.',q==='en'?'.':','):null;
-    const expected=Number.isFinite(error.expectedDuration)?error.expectedDuration.toFixed(1).replace('.',q==='en'?'.':','):null;
-    const durationDetail=actual&&expected?(q==='en'?` (${actual} of ${expected} s)`:` (${actual} из ${expected} с)`):'';
-    m(incomplete ? (q === 'en' ? `The video or audio is incomplete${durationDetail}. Keep the page open and try again.` : `Видео или звук записались не целиком${durationDetail}. Не сворачивайте страницу и попробуйте ещё раз.`) : (q==='en'?`Could not finish ${stage}.`:`Не удалось завершить этап «${stage}».`));
-    e('revealStatus').dataset.exportError=phase+':'+(error.code||error.name);
+    const stage = q==='en'
+      ? {audio:'audio preparation',scene:'animation preparation',recording:'recording',checking:'checking the file'}[phase]
+      : {audio:'подготовка звука',scene:'подготовка анимации',recording:'запись',checking:'проверка файла'}[phase];
+    m(q==='en' ? 'Could not finish '+stage+'.' : 'Не удалось завершить этап «'+stage+'».');
+    e('revealStatus').dataset.exportError = phase+':'+(error.code || error.name);
   } finally {
-    e('videoCanvas').hidden = true;
-    await soundtrack?.close();
-    e("soundVideo").disabled = !(a.audio?.blob || a.audio?.url);
-    cancelAnimationFrame(d), n && n.state !== "inactive" && n.stop(), i == null || i.getTracks().forEach((l) => l.stop()), t == null || t.dispose(), x = null, T = false, g.classList.remove("recording"), e("downloadVideo").disabled = false, e("downloadVideo").textContent = o("video"), e("personalVideo").disabled = false;
-    painter?.dispose();
-    e('videoCanvas').width=1;e('videoCanvas').height=1;
+    if (audioContext && audioContext.state !== 'closed') await audioContext.close().catch(()=>{});
+    canvas.hidden = true;
+    sound.disabled = !(a.audio?.blob || a.audio?.url);
+    button.disabled = personal.disabled = false;
+    g.classList.remove('recording');
+    T = false;
+    x = null;
   }
 }
 async function we() {

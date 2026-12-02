@@ -39,3 +39,21 @@ html{scroll-padding-top:var(--thauma-header-height)}
 .certificate-flight{position:fixed;left:0;top:0;width:1px;height:1px;margin:0;padding:0;border:0;border-radius:0;z-index:1000;pointer-events:none;transform-origin:0 0;will-change:transform,opacity}
 .gift-stage[data-envelope-certificate] .certificate-preview{background:transparent;border:0;border-radius:0;box-shadow:none;padding:0}
 #giftAudioStatus:empty{display:none}
+
+.export-progress:not([hidden]) {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  gap: .35rem .75rem;
+  color: var(--ink);
+}
+.export-progress strong {
+  color: var(--thauma-accent);
+  font-variant-numeric: tabular-nums;
+}
+.export-progress progress {
+  grid-column: 1 / -1;
+  width: 100%;
+  height: .65rem;
+  accent-color: var(--thauma-accent);
+}

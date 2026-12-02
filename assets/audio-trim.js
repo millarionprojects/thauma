@@ -23,7 +23,7 @@ export function encodeSelection(buffer, start, end) {
   return new Blob([bytes], {type: 'audio/wav'});
 }
 
-export function createAudioTrim(player, isRecording) {
+export function createAudioTrim(player, isRecording, onEdit = () => {}) {
   const panel = document.createElement('section'); panel.className = 'audio-trim'; panel.hidden = true;
   panel.innerHTML = `<h3></h3><div class="wave-host"></div><p class="trim-duration" aria-live="polite"></p><div class="audio-buttons"><button type="button" class="button secondary" data-action="play"></button><button type="button" class="button secondary" data-action="reset"></button></div><details class="trim-precise"><summary></summary><div class="trim-fields"><label><span data-copy="start"></span><input data-time="start" type="number" min="0" step="0.1" inputmode="decimal"></label><label><span data-copy="end"></span><input data-time="end" type="number" min="0" step="0.1" inputmode="decimal"></label></div></details><p class="trim-note" role="status"></p>`;
   player.after(panel);
@@ -41,6 +41,7 @@ export function createAudioTrim(player, isRecording) {
     player.currentTime = Math.max(0, Math.min(time, Math.max(0, decoded.duration - .01)));
   });
   function selectionChanged() {
+    onEdit();
     audition = false;
     cache = null; stop(); player.currentTime = start; waveform.position(start);
     note.textContent = text('В подарок и видео войдёт выделенный фрагмент. Оригинал не изменён.', 'The highlighted fragment will be used in the gift and video. The original is unchanged.');
@@ -89,6 +90,7 @@ export function createAudioTrim(player, isRecording) {
   };
   panel.querySelector('[data-action="reset"]').onclick = () => {
     if (!decoded || isRecording()) return;
+    if (start !== 0 || end !== decoded.duration) onEdit();
     audition = false; start = 0; end = decoded.duration; cache = null; stop(); player.currentTime = 0; waveform.position(0);
     note.textContent = text('Будет использовано полное исходное аудио.', 'The full original audio will be used.');
   };
@@ -96,6 +98,7 @@ export function createAudioTrim(player, isRecording) {
   return {
     refresh,
     setSource(value) {
+      onEdit();
       generation++; audition = false; source = value; decoded = null; cache = null; pending = null; start = end = 0; waveform.setBuffer(null); stop(); panel.hidden = !value;
       if (!value) return;
       note.textContent = text('Подготавливаем обрезку…', 'Preparing trim…');
